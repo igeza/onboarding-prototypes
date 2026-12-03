@@ -181,6 +181,10 @@ body.ag-resizing { cursor: col-resize; user-select: none; }
 .ag-tip__t { display: none; position: absolute; right: 0; top: calc(100% + 4px); width: 260px; padding: var(--spacing-sm) var(--spacing-md); background: var(--container-primary); border: 1px solid var(--border-primary); border-radius: var(--radius-sm); box-shadow: var(--dropshadow-md); color: var(--text-primary); z-index: 5; }
 .ag-tip:hover .ag-tip__t, .ag-tip:focus .ag-tip__t { display: block; }
 .ag-note { margin: 0; color: var(--text-primary); }
+.ag-sec--bare { border: 0; background: none; }
+.ag-callout__ico { flex: none; width: 20px; height: 20px; color: var(--icon-primary); }
+.ag-sec--bare .rmx-callout { align-items: center; }
+.ag-sec--bare .rmx-callout span { font-weight: 400; color: var(--text-primary); }
 .ag-rule { display: grid; grid-template-columns: 1fr 1fr 28px; gap: var(--spacing-xs); align-items: start; }
 .ag-rule > :first-child { grid-column: 1 / 4; }
 .ag-rule > .ag-x { grid-column: 3; grid-row: 2; }

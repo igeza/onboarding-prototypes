@@ -252,7 +252,7 @@
     curEl = el; const s = stateOf(el);
     let h = headHtml('onboarding-mark', 'onb', s.type, s.name || 'Untitled step', 'data-act="del-step"');
     /* Note (Payment Setup / Make a Payment), above Settings */
-    if (CALL[s.type]) h += '<div class="ag-sec"><div class="ag-sec__body"><p class="ag-note rmx-type-paragraph-s-regular">' + CALL[s.type] + '</p></div></div>';
+    if (CALL[s.type]) h += '<div class="ag-sec ag-sec--bare"><div class="rmx-callout rmx-callout--help" data-rmx-component="Callout">' + ic('info', 'rmx-icon ag-callout__ico') + '<span class="rmx-type-paragraph-s-regular">' + CALL[s.type] + '</span></div></div>';
     /* Settings */
     h += '<div class="ag-sec"><div class="ag-sec__head rmx-type-paragraph-s-semibold">Settings</div><div class="ag-sec__body">';
     h += '<div class="rmx-field' + (s.name.trim() ? '' : ' ag-invalid') + '" data-rmx-component="Input Field"><span class="rmx-field__label">Step Name *</span><div class="rmx-field__box"><input type="text" data-k="name" value="' + esc(s.name) + '" aria-label="Step Name" aria-required="true"></div></div>';

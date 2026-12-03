@@ -19,7 +19,7 @@ Source: Figma "RMR New Feature – Onboarding Workflow", node `6941:27114`.
 - Click an Onboarding node to select it (inspector: Settings and Connections). Click a **step** inside it to select the step (blue border, Figma "Step edit") and the inspector shows that step's settings, the same ones the Onboarding Template designer offers for that step type:
   - every step: Step Name * (also renames the card and the inspector title), Required
   - Renters Insurance: "Allow prospects to self-enroll in master policy" (wording from the Figma Step edit frame; the template says "Self-enroll in master policy")
-  - Payment Setup and Make a Payment: the template's info text, as a plain section above Settings
+  - Payment Setup and Make a Payment: the template's info text, shown in the RMX **Callout** (Help type, with the info icon) above Settings
   - Form: Select Form (Pet Addendum, Pet Information, Gym Access, Notice to Vacate, plus the step's own form); the card's second line follows the choice
   - File Upload: **File Request**, one file per File Upload step (File Name *, Help Text, Required, Allow multiple uploads); there is no Add File, so a second file means a second File Upload step
 - The right panel only shows while something is selected (an RMR node or step, a Trigger, a Condition or a Notify node); click empty canvas to deselect and the panel hides, giving the canvas the full width.
