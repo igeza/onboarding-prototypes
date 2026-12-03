@@ -21,19 +21,37 @@
     if (lo <= hi) { const x = Math.min(hi, Math.max(lo, A.cx)); return { d: 'M' + x + ' ' + y1 + 'V' + y2, mx: x, my: (y1 + y2) / 2 }; }
     /* otherwise: down, across, down (two bends with rounded corners). Lines merging into one node bend just above it, so they join together. */
     const x1 = A.cx, x2 = B.cx, sx = x2 > x1 ? 1 : -1;
-    const merging = edges.filter(e => e.b === b && !e.loop && !e.hidden).length > 1;
+    const merging = edges.filter(e => e.b === b && !e.loop && !isBack(e) && !e.hidden).length > 1;
     const ym = merging ? y2 - 36 : y1 + d / 2;
     const r = Math.max(0, Math.min(12, Math.abs(x2 - x1) / 2, ym - y1, y2 - ym));
     return { mx: (x1 + x2) / 2, my: ym, d: 'M' + x1 + ' ' + y1 + 'V' + (ym - r) + 'Q' + x1 + ' ' + ym + ' ' + (x1 + sx * r) + ' ' + ym + 'H' + (x2 - sx * r) + 'Q' + x2 + ' ' + ym + ' ' + x2 + ' ' + (ym + r) + 'V' + y2 };
   }
   /* the workflow's connections: what the chart draws AND what the inspector lists */
-  const edges = [['t1', 'onb'], ['onb', 'c1'], ['c1', 'n', '', 'yes'], ['c1', 'r1', '', 'no']]
-    .map(e => ({ a: e[0], b: e[1], loop: e[2] === 'loop', hidden: e[2] === 'hidden', label: e[3] || '' }));   /* hidden: a real connection that is listed but not drawn; label: Yes / No out of a condition */
+  const edges = [['t1', 'onb'], ['onb', 'c1'], ['c1', 'n', '', 'yes'], ['c1', 'r1', '', 'no'], ['r1', 'c1', 'back']]
+    .map(e => ({ a: e[0], b: e[1], loop: e[2] === 'loop', hidden: e[2] === 'hidden', back: e[2] === 'back', label: e[3] || '' }));   /* hidden: a real connection that is listed but not drawn; label: Yes / No out of a condition */
+  /* a connection is a loop-back when its target already leads to its source (Remind prospect -> the condition that sent it) */
+  function isBack(e) {
+    if (e.loop || e.hidden) return false;
+    const seen = new Set(), q = [e.b], k = edges.indexOf(e);   /* only the connections made before this one count, so of two lines in a cycle the later one is the loop-back */
+    while (q.length) { const x = q.pop(); if (x === e.a) return true; if (seen.has(x)) continue; seen.add(x); edges.forEach((f, i) => { if (i < k && !f.loop && !f.hidden && f.a === x) q.push(f.b); }); }
+    return false;
+  }
   const labels = document.createElement('div'); labels.className = 'ag-labels'; labels.setAttribute('aria-hidden', 'true'); svg.after(labels);
   function draw() {
     let lab = '';
     let d = edges.map(e => {
       if (e.hidden) return '';
+      if (isBack(e)) {
+        const O = box(N(e.a)), T = box(N(e.b)), r = 12, mx0 = N(e.a).dataset.max, txt = +mx0 > 0 ? 'up to ' + (+mx0) + ' times' : 'repeat';
+        if (O.t > T.b - 8) {   /* the source is below its target: out of its right side, up the right, into the target's right side */
+          const xr = Math.max(O.r, T.r) + 32, y1 = O.cy, y2 = T.cy;
+          lab += '<span class="ag-edgelabel rmx-type-label-s-regular" style="left:' + xr + 'px;top:' + (y1 + y2) / 2 + 'px">' + txt + '</span>';
+          return '<path d="M' + O.r + ' ' + y1 + 'H' + (xr - r) + 'Q' + xr + ' ' + y1 + ' ' + xr + ' ' + (y1 - r) + 'V' + (y2 + r) + 'Q' + xr + ' ' + y2 + ' ' + (xr - r) + ' ' + y2 + 'H' + T.r + '"/>';
+        }
+        const x1 = O.cx, x2 = T.r - 28, yt = Math.min(O.t, T.t) - 26, mx = (x1 + x2) / 2;
+        lab += '<span class="ag-edgelabel rmx-type-label-s-regular" style="left:' + mx + 'px;top:' + yt + 'px">' + txt + '</span>';
+        return '<path d="M' + x1 + ' ' + O.t + 'V' + (yt + r) + 'Q' + x1 + ' ' + yt + ' ' + (x1 - r) + ' ' + yt + 'H' + (x2 + r) + 'Q' + x2 + ' ' + yt + ' ' + x2 + ' ' + (yt + r) + 'V' + T.t + '"/>';
+      }
       if (!e.loop) { const L = link(e.a, e.b); if (e.label) lab += '<span class="ag-edgelabel rmx-type-label-s-regular" style="left:' + L.mx + 'px;top:' + L.my + 'px">' + e.label + '</span>'; return '<path d="' + L.d + '"/>'; }
       const O = box(N(e.a)), T = box(N(e.b));   /* the dashed loop from the checklist round to the closing trigger */
       const y0 = O.t + Math.min(252, (O.b - O.t) / 2), r = 12;   /* out of the checklist, left, down, back in: two rounded bends */
@@ -328,9 +346,9 @@
     connSec = connSec || $('[data-ag-connsec]', paneOnb);
     const id = node.dataset.node;
     const from = edges.filter(e => e.b === id).map(e => ({ e, kind: 'From', to: e.a }));
-    const out = edges.filter(e => e.a === id).map(e => ({ e, kind: e.label ? e.label.charAt(0).toUpperCase() + e.label.slice(1) : isCond(e.b) ? 'If' : 'To', to: e.b }));
+    const out = edges.filter(e => e.a === id).map(e => ({ e, kind: isBack(e) ? 'Check again' : e.label ? e.label.charAt(0).toUpperCase() + e.label.slice(1) : isCond(e.b) ? 'If' : 'To', to: e.b }));
     const rows = from.concat(out);
-    const linked = new Set(rows.map(r => r.to)); linked.add(id);
+    const linked = new Set(out.map(r => r.to)); linked.add(id);   /* a step already feeding this one can be connected back to: that is a loop */
     const opts = $$('.ag-node[data-node]').map(n => n.dataset.node).filter(n => !linked.has(n));
     connSec.dataset.connFor = id;
     connSec.innerHTML = '<div class="ag-sec__head rmx-type-paragraph-s-semibold">Connections</div><div class="ag-sec__body"><div class="ag-conns">' +
@@ -340,6 +358,7 @@
       '</div></div><button type="button" class="rmx-btn rmx-btn--secondary" data-ag-connect data-rmx-component="Button">Connect</button></div>' +
       (node.hasAttribute('data-ag-onb') ? groupHtml(node) : '') + '</div>';
   }
+  const refreshCap = connSec => { const n = N(connSec.dataset.connFor); if (n && n === curOnb && paneOnb.contains(connSec) && n.dataset.steptype === 'Notification') renderOnbPane(n); };   /* a loop-back adds or removes the reminder cap */
   const closeConnMenus = () => $$('[data-ag-connsec] [data-ag-menu]').forEach(m => { m.hidden = true; m.closest('[data-ag-dd]').dataset.open = 'false'; });
   [paneOnb, paneTrig, paneCond, paneNote].forEach(pane => pane.addEventListener('click', e => {
     const connSec = e.target.closest('[data-ag-connsec]'), closeAll = closeConnMenus; if (!connSec) return;
@@ -348,10 +367,10 @@
     const o = e.target.closest('[data-ag-menu] [data-value]');
     if (o) { const d = o.closest('[data-ag-dd]'); d.dataset.target = o.dataset.value; const v = $('[data-ag-value]', d); v.textContent = o.textContent; v.classList.remove('rmx-placeholder'); closeAll(); return; }
     const x = e.target.closest('[data-ag-rmconn]');
-    if (x) { edges.splice(+x.closest('[data-ag-conn]').dataset.edge, 1); renderConns(N(connSec.dataset.connFor), connSec); draw(); return; }
+    if (x) { edges.splice(+x.closest('[data-ag-conn]').dataset.edge, 1); renderConns(N(connSec.dataset.connFor), connSec); draw(); refreshCap(connSec); return; }
     if (e.target.closest('[data-ag-connect]')) {
       const target = $('[data-ag-dd]', connSec).dataset.target; if (!target) return;
-      edges.push({ a: connSec.dataset.connFor, b: target, loop: false }); renderConns(N(connSec.dataset.connFor), connSec); draw();
+      edges.push({ a: connSec.dataset.connFor, b: target, loop: false }); renderConns(N(connSec.dataset.connFor), connSec); draw(); refreshCap(connSec);
     }
   }));
   document.addEventListener('click', e => { if (!e.target.closest('[data-ag-dd]')) closeConnMenus(); });
@@ -450,11 +469,13 @@
       '<div class="ag-sec"><div class="ag-sec__head rmx-type-paragraph-s-semibold">Settings</div><div class="ag-sec__body">' + dd('Step Type', st, ['Onboarding', 'Form', 'Notification'], 'steptype') +
       '<div class="rmx-field" data-rmx-component="Input Field"><span class="rmx-field__label">' + (isForm || isNote ? 'Step Name *' : 'Onboarding Name') + '</span><div class="rmx-field__box"><input type="text" data-k="onb-name" value="' + esc(name) + '" aria-label="' + (isForm || isNote ? 'Step Name' : 'Onboarding Name') + '"></div></div>' +
       (isNote ? '<div class="rmx-field" data-rmx-component="Text Box"><span class="rmx-field__label">Message</span><div class="rmx-field__box ag-textarea ag-textarea--lg"><textarea data-k="rmr-msg" aria-label="Message" placeholder="Write the message to send to the prospect">' + esc(node.dataset.msg != null ? node.dataset.msg : DEFMSG) + '</textarea></div></div>' : '') +
+      (isNote && edges.some(e => e.a === id && isBack(e)) ? '<div class="rmx-field" data-rmx-component="Input Field"><span class="rmx-field__label">Repeat up to (times)</span><div class="rmx-field__box"><input type="number" min="1" data-k="rmr-max" value="' + esc(node.dataset.max || '') + '" placeholder="No limit" aria-label="Repeat up to"></div><span class="ag-after__hint rmx-type-label-s-regular">Each repeat waits, then checks again. After the last one the workflow stops.</span></div>' : '') +
       (isForm ? dd('Select Form', form, FORMS.includes(form) ? FORMS : FORMS.concat(form), 'obform') + chk('oreq', 'Required', node.dataset.required === 'true') : '') + '</div></div>' +
       (isForm || isNote ? '' : stepsSection(node, true)) + '<div class="ag-sec" data-ag-connsec></div>';
     renderConns(node, $('[data-ag-connsec]', paneOnb));
   }
   paneOnb.addEventListener('input', e => {
+    if (e.target.dataset.k === 'rmr-max') { curOnb.dataset.max = e.target.value; draw(); return; }
     if (e.target.dataset.k === 'rmr-msg') { curOnb.dataset.msg = e.target.value; return; }   /* the Notification's message */
     if (e.target.dataset.k !== 'onb-name') return;
     curOnb.dataset.named = 'true';   /* a name you typed is kept when the step type changes */
