@@ -519,17 +519,19 @@
   /* ---- trigger: pick which onboarding event this trigger waits for ---- */
   /* Type (who the workflow is about), then the Trigger: [option, text on the canvas] */
   const TRIG = {
-    Prospect: [['Lease is signed', 'When a lease is signed'], ['Onboarding is started', 'When onboarding is started'], ['Onboarding is sent', 'When onboarding is sent'], ['Onboarding is completed', 'When onboarding is completed'], ['Step is completed', 'When a step is completed'], ['Onboarding is overdue', 'When onboarding is overdue'], ['Application is approved', 'When an application is approved'], ['Security deposit is paid', 'When a security deposit is paid'], ['Renters insurance is verified', 'When renters insurance is verified'], ['Move-in date is reached', 'When move-in date is reached'], ['Prospect becomes a tenant', 'When a prospect becomes a tenant']],
+    Prospect: [['Signable document is signed', 'When a Lease is signed'], ['Onboarding is started', 'When onboarding is started'], ['Onboarding is sent', 'When onboarding is sent'], ['Onboarding is completed', 'When onboarding is completed'], ['Step is completed', 'When a step is completed'], ['Onboarding is overdue', 'When onboarding is overdue'], ['Application is approved', 'When an application is approved'], ['Security deposit is paid', 'When a security deposit is paid'], ['Renters insurance is verified', 'When renters insurance is verified'], ['Move-in date is reached', 'When move-in date is reached'], ['Prospect becomes a tenant', 'When a prospect becomes a tenant']],
     Tenant: [['Lease is renewed', 'When a lease is renewed'], ['Move-out is scheduled', 'When a move-out is scheduled'], ['Rent is overdue', 'When rent is overdue']]
   };
+  const DOCS = ['Lease', 'Lease Addendum', 'Pet Addendum', 'Move-in Checklist', 'Rental Application'];   /* invented list of signable documents */
+  const SIGNED = 'Signable document is signed', trigDoc = node => node.dataset.tdoc || 'Lease';
   const trigType = node => node.dataset.ttype || 'Prospect';
-  const trigOpt = (node, text) => { const f = TRIG[trigType(node)].find(x => x[1] === text); return f ? f[0] : text.replace(/^When (an? )?/, '').replace(/^./, c => c.toUpperCase()); };   /* canvas text -> option */
-  const trigText = (node, opt) => { const f = TRIG[trigType(node)].find(x => x[0] === opt); return f ? f[1] : 'When ' + opt.charAt(0).toLowerCase() + opt.slice(1); };   /* option -> canvas text */
+  const trigOpt = (node, text) => { if (text === 'When a ' + trigDoc(node) + ' is signed' && trigType(node) === 'Prospect') return SIGNED; const f = TRIG[trigType(node)].find(x => x[1] === text); return f ? f[0] : text.replace(/^When (an? )?/, '').replace(/^./, c => c.toUpperCase()); };   /* canvas text -> option */
+  const trigText = (node, opt) => { if (opt === SIGNED) return 'When a ' + trigDoc(node) + ' is signed'; const f = TRIG[trigType(node)].find(x => x[0] === opt); return f ? f[1] : 'When ' + opt.charAt(0).toLowerCase() + opt.slice(1); };   /* option -> canvas text */
   let curTrig = null;
   function renderTrigger(node) {
     curTrig = node; const text = $('.ag-node__text', node).textContent.trim(), cur = trigOpt(node, text), opts = TRIG[trigType(node)].map(x => x[0]);
     paneTrig.innerHTML = headHtml('schedule', 'trig', 'Trigger', text, delAttr(node)) +
-      '<div class="ag-sec"><div class="ag-sec__head rmx-type-paragraph-s-semibold">Settings</div><div class="ag-sec__body">' + dd('Type', trigType(node), Object.keys(TRIG), 'ttype') + dd('Trigger', cur, opts.includes(cur) ? opts : opts.concat(cur), 'trigger') + '</div></div>' +
+      '<div class="ag-sec"><div class="ag-sec__head rmx-type-paragraph-s-semibold">Settings</div><div class="ag-sec__body">' + dd('Type', trigType(node), Object.keys(TRIG), 'ttype') + dd('Trigger', cur, opts.includes(cur) ? opts : opts.concat(cur), 'trigger') + (cur === SIGNED ? dd('Document', trigDoc(node), DOCS, 'tdoc') : '') + '</div></div>' +
       '<div class="ag-sec" data-ag-connsec></div>';
     renderConns(node, $('[data-ag-connsec]', paneTrig));
   }
@@ -546,7 +548,8 @@
       }
       $('[data-ag-value]', d).textContent = v;
       $$('[data-value]', d).forEach(x => x.removeAttribute('aria-selected')); o.setAttribute('aria-selected', 'true');
-      const text = trigText(curTrig, v); $('.ag-node__text', curTrig).textContent = text; $('.ag-insp__title', paneTrig).textContent = text; draw(); renderConns(curTrig, $('[data-ag-connsec]', paneTrig));
+      if (d.dataset.k === 'tdoc') curTrig.dataset.tdoc = v;
+      const text = trigText(curTrig, d.dataset.k === 'tdoc' ? SIGNED : v); $('.ag-node__text', curTrig).textContent = text; $('.ag-insp__title', paneTrig).textContent = text; draw(); renderTrigger(curTrig);   /* the Document field shows only for Signable document is signed */
     }
   });
   document.addEventListener('click', e => { if (!e.target.closest('[data-ag-dd]')) $$('[data-ag-menu]', paneTrig).forEach(m => { if (!m.closest('[data-ag-connsec]')) { m.hidden = true; m.closest('[data-ag-dd]').dataset.open = 'false'; } }); });
@@ -640,6 +643,15 @@
     const e = routeOf(node, lab), opts = $$('.ag-node[data-node]').map(n => n.dataset.node).filter(i => i !== node.dataset.node).map(nodeName);
     return '<div class="ag-then"><span class="ag-edgelabel ag-then__chip rmx-type-label-s-regular">' + lab + '</span>' + dd('', e ? nodeName(e.b) : 'Choose a step', opts, 'route-' + lab) + '</div>';
   };
+  /* With both a Yes and a No path, the No step moves to the side of the condition (as in the out of the box flow) so the two lines do not run down together */
+  function placeBeside(cond) {
+    const no = routeOf(cond, 'no'); if (!no || !routeOf(cond, 'yes')) return;
+    const T = N(no.b), row = cond.closest('.ag-row'); if (!T || !row || T.classList.contains('ag-node--side') || edges.some(f => f !== no && f.b === no.b && f.label)) return;
+    for (let i = edges.length - 1; i >= 0; i--) { const f = edges[i]; if (f !== no && f.b === no.b && !f.label && !f.loop && !isBack(f)) edges.splice(i, 1); }   /* the line it hung from before is replaced by the No path */
+    const old = T.closest('.ag-row');
+    row.appendChild(T); T.classList.add('ag-node--side'); T.style.left = (cond.offsetLeft + cond.offsetWidth + 101) + 'px';
+    if (old && old !== row && !old.querySelector('.ag-node') && old.classList.contains('ag-row--ins')) old.remove();
+  }
   function renderCondition(node) {
     curCond = node; const c = condOf(node), text = $('.ag-node__text', node).textContent.trim();
     paneCond.innerHTML = headHtml('call-split', 'cond', 'Condition', text, delAttr(node)) +
@@ -678,7 +690,7 @@
       if (k === 'route-yes' || k === 'route-no') {   /* where the Yes / No path goes: re-points (or adds) that line */
         const lab = k.slice(6), id = $$('.ag-node[data-node]').map(n => n.dataset.node).find(i => nodeName(i) === v), e = routeOf(curCond, lab);
         if (id) { if (e) e.b = id; else edges.push({ a: curCond.dataset.node, b: id, loop: false, hidden: false, label: lab }); }
-        renderConns(curCond, $('[data-ag-connsec]', paneCond)); draw(); return;
+        placeBeside(curCond); renderConns(curCond, $('[data-ag-connsec]', paneCond)); draw(); return;
       }
       if (k === 'after-unit') c.after.unit = v;
       else if (k === 'match') c.match = v === CMATCH.all ? 'all' : 'any';

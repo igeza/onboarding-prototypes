@@ -389,6 +389,7 @@ body.ag-resizing { cursor: col-resize; user-select: none; }
 .ag-node--onboarding:not(:has(.ag-step)) .ag-chev { display: none; }
 /* The "No" branch: a step beside the condition, 140px to its right. */
 .ag-node--side { position: absolute; left: 911px; top: 0; }
+.ag-row--ins { position: relative; }
 /* Yes / No chips on the lines that leave a condition. */
 .ag-labels { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
 .ag-edgelabel { position: absolute; transform: translate(-50%, -50%); padding: 0 var(--spacing-xs); line-height: 18px; background: var(--container-primary); border: 1px solid var(--border-primary); border-radius: 3px; color: var(--text-secondary); text-transform: uppercase; }
