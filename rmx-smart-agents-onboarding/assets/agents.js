@@ -13,28 +13,33 @@
   }
   function link(a, b) {
     const A = box(N(a)), B = box(N(b)), y1 = A.b, y2 = B.t, d = y2 - y1;
+    /* side by side (the "No" branch): one horizontal line across */
+    const vlo = Math.max(A.t, B.t) + 8, vhi = Math.min(A.b, B.b) - 8;
+    if (vlo <= vhi && (B.l >= A.r || A.l >= B.r)) { const y = Math.min(vhi, Math.max(vlo, A.t + 34)), x1 = B.l >= A.r ? A.r : A.l, x2 = B.l >= A.r ? B.l : B.r; return { d: 'M' + x1 + ' ' + y + 'H' + x2, mx: (x1 + x2) / 2, my: y }; }
     /* straight where possible: if the two nodes overlap horizontally, run one vertical line through the overlap */
     const lo = Math.max(A.l, B.l) + 8, hi = Math.min(A.r, B.r) - 8;
-    if (lo <= hi) { const x = Math.min(hi, Math.max(lo, A.cx)); return 'M' + x + ' ' + y1 + 'V' + y2; }
+    if (lo <= hi) { const x = Math.min(hi, Math.max(lo, A.cx)); return { d: 'M' + x + ' ' + y1 + 'V' + y2, mx: x, my: (y1 + y2) / 2 }; }
     /* otherwise: down, across, down (two bends with rounded corners). Lines merging into one node bend just above it, so they join together. */
     const x1 = A.cx, x2 = B.cx, sx = x2 > x1 ? 1 : -1;
     const merging = edges.filter(e => e.b === b && !e.loop && !e.hidden).length > 1;
     const ym = merging ? y2 - 36 : y1 + d / 2;
     const r = Math.max(0, Math.min(12, Math.abs(x2 - x1) / 2, ym - y1, y2 - ym));
-    return 'M' + x1 + ' ' + y1 + 'V' + (ym - r) + 'Q' + x1 + ' ' + ym + ' ' + (x1 + sx * r) + ' ' + ym + 'H' + (x2 - sx * r) + 'Q' + x2 + ' ' + ym + ' ' + x2 + ' ' + (ym + r) + 'V' + y2;
+    return { mx: (x1 + x2) / 2, my: ym, d: 'M' + x1 + ' ' + y1 + 'V' + (ym - r) + 'Q' + x1 + ' ' + ym + ' ' + (x1 + sx * r) + ' ' + ym + 'H' + (x2 - sx * r) + 'Q' + x2 + ' ' + ym + ' ' + x2 + ' ' + (ym + r) + 'V' + y2 };
   }
   /* the workflow's connections: what the chart draws AND what the inspector lists */
-  const edges = [['t1', 'onb'], ['onb', 'c1'], ['onb', 'c2'], ['onb', 'c3'], ['c1', 'a1'], ['c2', 'a2'], ['c3', 'a3'], ['a1', 't2'], ['a2', 't2'], ['a3', 't2'], ['t2', 'n'], ['onb', 't2', 'hidden']]
-    .map(e => ({ a: e[0], b: e[1], loop: e[2] === 'loop', hidden: e[2] === 'hidden' }));   /* hidden: a real connection that is listed but not drawn */
+  const edges = [['t1', 'onb'], ['onb', 'c1'], ['c1', 'n', '', 'yes'], ['c1', 'r1', '', 'no']]
+    .map(e => ({ a: e[0], b: e[1], loop: e[2] === 'loop', hidden: e[2] === 'hidden', label: e[3] || '' }));   /* hidden: a real connection that is listed but not drawn; label: Yes / No out of a condition */
+  const labels = document.createElement('div'); labels.className = 'ag-labels'; labels.setAttribute('aria-hidden', 'true'); svg.after(labels);
   function draw() {
+    let lab = '';
     let d = edges.map(e => {
       if (e.hidden) return '';
-      if (!e.loop) return '<path d="' + link(e.a, e.b) + '"/>';
+      if (!e.loop) { const L = link(e.a, e.b); if (e.label) lab += '<span class="ag-edgelabel rmx-type-label-s-regular" style="left:' + L.mx + 'px;top:' + L.my + 'px">' + e.label + '</span>'; return '<path d="' + L.d + '"/>'; }
       const O = box(N(e.a)), T = box(N(e.b));   /* the dashed loop from the checklist round to the closing trigger */
       const y0 = O.t + Math.min(252, (O.b - O.t) / 2), r = 12;   /* out of the checklist, left, down, back in: two rounded bends */
       return '<path d="M' + O.l + ' ' + y0 + 'H' + (13 + r) + 'Q13 ' + y0 + ' 13 ' + (y0 + r) + 'V' + (T.cy - r) + 'Q13 ' + T.cy + ' ' + (13 + r) + ' ' + T.cy + 'H' + T.l + '"/>';
     }).join('');
-    svg.innerHTML = d;
+    svg.innerHTML = d; labels.innerHTML = lab;
     sizeWrap(); updateBar();
   }
   /* the stage is scaled with a transform, so a wrapper carries its scaled size and the canvas scrolls (and shrinks) with the zoom */
@@ -173,7 +178,7 @@
   const LIBNODES = {
     Trigger: { cls: 'trigger', icon: 'schedule', tag: 'Trigger', text: 'When onboarding is started' },
     Condition: { cls: 'condition', icon: 'call-split', tag: 'Conditions', text: 'If record status is Active' },
-    Notify: { cls: 'notify', icon: 'campaign-outline', tag: 'Notify', text: 'Notify the PM that onboarding was completed' },
+    Action: { cls: 'notify', icon: 'bolt', tag: 'Action', text: 'Notify the PM that onboarding was completed' },
     RMR: { cls: 'onboarding', icon: 'onboarding-mark', tag: 'RMR', text: 'New Onboarding' }
   };
   function insertAfterNode(S, N) {
@@ -187,7 +192,7 @@
       const r = document.createElement('div'); r.className = 'ag-row ag-row--ins'; r.appendChild(N); S.closest('.ag-row').after(r);
       r.style.paddingLeft = Math.max(0, cx - N.offsetWidth / 2) + 'px'; r.style.marginTop = '45px';
     }
-    edges.forEach(e => { if (e.a === sid && !e.hidden && !e.loop) e.a = nid; });   /* the new step takes over S's outgoing connections… */
+    edges.forEach(e => { if (e.a === sid && !e.hidden && !e.loop && !e.label) e.a = nid; });   /* the new step takes over S's outgoing connections… */
     edges.push({ a: sid, b: nid, loop: false });                                    /* …and S connects to it */
   }
   function addNode(type) {
@@ -202,10 +207,11 @@
     /* with something selected, the new step goes in line directly after it, taking over its outgoing connections; with nothing selected it waits at the bottom */
     const sStep = $('.ag-step.is-selected'), sel = (sStep && sStep.closest('.ag-node')) || $('.ag-node.is-selected');
     /* with nothing selected it goes to the end of the main line, in line with the bottom steps */
-    const lastRow = $$('.ag-row--t1, .ag-row--onb, .ag-row--t2, .ag-row--notify, .ag-row--ins').pop(), last = lastRow && $('.ag-node', lastRow);
+    const lastRow = $$('.ag-row--t1, .ag-row--onb, .ag-row--cond, .ag-row--notify, .ag-row--ins').pop(), last = lastRow && $('.ag-node', lastRow);
     if (sel) insertAfterNode(sel, el); else if (last) insertAfterNode(last, el); else $('[data-ag-extra]').appendChild(el);
     if (d.cls === 'condition') $('.ag-node__text', el).textContent = condLabel(condOf(el));
     if (d.cls === 'notify') $('.ag-node__text', el).textContent = notifyLabel(notifySet(el), peopleOf(el));
+    if (d.cls === 'onboarding') autoGroup(el);
     refreshGroupUI(); draw();
     el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     el.click();
@@ -322,7 +328,7 @@
     connSec = connSec || $('[data-ag-connsec]', paneOnb);
     const id = node.dataset.node;
     const from = edges.filter(e => e.b === id).map(e => ({ e, kind: 'From', to: e.a }));
-    const out = edges.filter(e => e.a === id).map(e => ({ e, kind: isCond(e.b) ? 'If' : 'To', to: e.b }));
+    const out = edges.filter(e => e.a === id).map(e => ({ e, kind: e.label ? e.label.charAt(0).toUpperCase() + e.label.slice(1) : isCond(e.b) ? 'If' : 'To', to: e.b }));
     const rows = from.concat(out);
     const linked = new Set(rows.map(r => r.to)); linked.add(id);
     const opts = $$('.ag-node[data-node]').map(n => n.dataset.node).filter(n => !linked.has(n));
@@ -351,7 +357,7 @@
   document.addEventListener('click', e => { if (!e.target.closest('[data-ag-dd]')) closeConnMenus(); });
   /* ---- RMR groups: steps that are sent together share a letter and a colour ---- */
   const GLETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
-  const groupOf = new Map([['onb', 'A'], ['a1', 'A'], ['a2', 'A'], ['a3', 'A']]);
+  const groupOf = new Map();   /* the starting workflow has no groups; group RMR steps with "Group with" */
   const rmrIds = () => $$('[data-ag-onb]').map(n => n.dataset.node);
   const typeOf = id => (N(id).dataset.steptype || 'Onboarding');   /* steps are only grouped with steps of the same type */
   const membersOf = g => rmrIds().filter(id => groupOf.get(id) === g);
@@ -380,6 +386,7 @@
   }
   function groupHtml(node) {
     const id = node.dataset.node, g = groupOf.get(id), sel = rmrIds().filter(x => x !== id && g && groupOf.get(x) === g);
+    if (!rmrIds().some(x => x !== id && typeOf(x) === typeOf(id))) return '';   /* nothing to group with until a second step of the same type exists */
     return '<div class="ag-divider"></div><div class="ag-group" data-ag-groupfield><span class="rmx-field__label">Group with</span>' +
       '<div class="rmx-field" data-ag-gdd data-rmx-component="Input Field"><button type="button" class="rmx-field__box" data-ag-gtrigger><span data-ag-gval>' + gLabel(sel.length) + '</span>' + ic('keyboard-arrow-down') + '</button>' +
       '<div class="rmx-menu ag-gmenu" data-ag-gmenu hidden>' + gOptions(node) + '</div></div>' +
@@ -398,6 +405,15 @@
       if (g && membersOf(g).length < 2) membersOf(g).forEach(i => groupOf.delete(i));
     }
   }
+  /* A second Onboarding step joins the first one's group automatically (Group A, or the first group they share); when none exists yet, they form the next free group. */
+  function autoGroup(node) {
+    const id = node.dataset.node; if (typeOf(id) !== 'Onboarding') return;
+    const others = rmrIds().filter(x => x !== id && typeOf(x) === 'Onboarding'); if (!others.length) return;
+    const gs = others.map(x => groupOf.get(x)).filter(Boolean);
+    if (gs.length) { groupOf.set(id, gs.includes('A') ? 'A' : gs[0]); return; }
+    const g = GLETTERS.find(l => !rmrIds().some(i => groupOf.get(i) === l)); if (!g) return;
+    others.forEach(x => groupOf.set(x, g)); groupOf.set(id, g);
+  }
   function syncGroupField(node) {
     const id = node.dataset.node, g = groupOf.get(id), sel = rmrIds().filter(x => x !== id && g && groupOf.get(x) === g);
     const m = $('[data-ag-gmenu]', paneOnb); if (m) m.innerHTML = gOptions(node);
@@ -412,26 +428,34 @@
   function stepsSection(node, withOrder) {
     const counts = {}; $$('.ag-step', node).forEach(s => { counts[s.dataset.stype] = (counts[s.dataset.stype] || 0) + 1; });
     return '<div class="ag-sec"><div class="ag-sec__head rmx-type-paragraph-s-semibold">Onboarding Steps</div><div class="ag-sec__body"><p class="ag-desc2 rmx-type-paragraph-s-regular">Drag and drop available steps or click on them to add them to onboarding.</p><div class="ag-pal-list">' +
-      Object.keys(SUBS).map(t => { const used = SINGLE.has(t) && hasType(node, t); return '<div class="ag-pal-step' + (used ? ' is-used' : '') + '"><span class="ag-pal-step__bar"></span><button type="button" class="ag-pal-step__body rmx-type-paragraph-s-semibold" ' + (used ? 'aria-disabled="true" title="Already added. This step can only be added once per onboarding group."' : 'draggable="true" data-pal="' + t + '"') + '><span>' + t + '</span>' + (counts[t] ? '<span class="ag-pal-step__n rmx-type-paragraph-s-regular">' + counts[t] + '</span>' : '') + '</button></div>'; }).join('') + '</div>' +
+      Object.keys(SUBS).filter(t => !(SINGLE.has(t) && hasType(node, t))).map(t => { return '<div class="ag-pal-step"><span class="ag-pal-step__bar"></span><button type="button" class="ag-pal-step__body rmx-type-paragraph-s-semibold" draggable="true" data-pal="' + t + '"><span>' + t + '</span>' + (counts[t] ? '<span class="ag-pal-step__n rmx-type-paragraph-s-regular">' + counts[t] + '</span>' : '') + '</button></div>'; }).join('') + '</div>' +
       (withOrder ? chk('order', 'Steps must be completed in order', node.dataset.order === 'true') : '') + '</div></div>';
   }
-  /* an RMR step of type Form is a single form: its name is the form's name (unless you named it yourself) */
+  /* An RMR step is an Onboarding (a list of steps), a Form (one form, named after it) or a Notification (a message to the prospect). Its name follows the type unless you named it yourself. */
+  const DEFMSG = 'Hi, your onboarding is not finished yet. Please complete the remaining steps in the rmResident Portal.';
+  function nameForType(node) {
+    const t = node.dataset.steptype || 'Onboarding';
+    if (t === (node.dataset.origtype || 'Onboarding')) return node.dataset.defname || 'New Onboarding';   /* back to the type it started as: its original name */
+    return t === 'Form' ? (node.dataset.form || 'Pet Addendum') : t === 'Notification' ? 'Notification' : 'New Onboarding';
+  }
   function applyType(node) {
-    const isForm = node.dataset.steptype === 'Form', card = $('.ag-formcard', node); if (card) card.remove(); if (isForm) node.classList.remove('is-collapsed');
-    if (node.dataset.named !== 'true') $('.ag-node__text', node).textContent = isForm ? (node.dataset.form || 'Pet Addendum') : (node.dataset.defname || 'New Onboarding');
+    const card = $('.ag-formcard', node); if (card) card.remove(); if (node.dataset.steptype && node.dataset.steptype !== 'Onboarding') node.classList.remove('is-collapsed');
+    if (node.dataset.named !== 'true') $('.ag-node__text', node).textContent = nameForType(node);
     draw();
   }
   function renderOnbPane(node) {
-    const id = node.dataset.node, name = labelOf(id), st = node.dataset.steptype || 'Onboarding', isForm = st === 'Form', form = node.dataset.form || 'Pet Addendum';
+    const id = node.dataset.node, name = labelOf(id), st = node.dataset.steptype || 'Onboarding', isForm = st === 'Form', isNote = st === 'Notification', form = node.dataset.form || 'Pet Addendum';
     /* Onboarding: a list of steps. Form: one form, with the same settings as the Form step (name, which form, required) */
     paneOnb.innerHTML = headHtml('onboarding-mark', 'onb', 'RMR', name, delAttr(node)) +
-      '<div class="ag-sec"><div class="ag-sec__head rmx-type-paragraph-s-semibold">Settings</div><div class="ag-sec__body">' + dd('Step Type', st, ['Onboarding', 'Form'], 'steptype') +
-      '<div class="rmx-field" data-rmx-component="Input Field"><span class="rmx-field__label">' + (isForm ? 'Step Name *' : 'Onboarding Name') + '</span><div class="rmx-field__box"><input type="text" data-k="onb-name" value="' + esc(name) + '" aria-label="' + (isForm ? 'Step Name' : 'Onboarding Name') + '"></div></div>' +
+      '<div class="ag-sec"><div class="ag-sec__head rmx-type-paragraph-s-semibold">Settings</div><div class="ag-sec__body">' + dd('Step Type', st, ['Onboarding', 'Form', 'Notification'], 'steptype') +
+      '<div class="rmx-field" data-rmx-component="Input Field"><span class="rmx-field__label">' + (isForm || isNote ? 'Step Name *' : 'Onboarding Name') + '</span><div class="rmx-field__box"><input type="text" data-k="onb-name" value="' + esc(name) + '" aria-label="' + (isForm || isNote ? 'Step Name' : 'Onboarding Name') + '"></div></div>' +
+      (isNote ? '<div class="rmx-field" data-rmx-component="Text Box"><span class="rmx-field__label">Message</span><div class="rmx-field__box ag-textarea ag-textarea--lg"><textarea data-k="rmr-msg" aria-label="Message" placeholder="Write the message to send to the prospect">' + esc(node.dataset.msg != null ? node.dataset.msg : DEFMSG) + '</textarea></div></div>' : '') +
       (isForm ? dd('Select Form', form, FORMS.includes(form) ? FORMS : FORMS.concat(form), 'obform') + chk('oreq', 'Required', node.dataset.required === 'true') : '') + '</div></div>' +
-      (isForm ? '' : stepsSection(node, true)) + '<div class="ag-sec" data-ag-connsec></div>';
+      (isForm || isNote ? '' : stepsSection(node, true)) + '<div class="ag-sec" data-ag-connsec></div>';
     renderConns(node, $('[data-ag-connsec]', paneOnb));
   }
   paneOnb.addEventListener('input', e => {
+    if (e.target.dataset.k === 'rmr-msg') { curOnb.dataset.msg = e.target.value; return; }   /* the Notification's message */
     if (e.target.dataset.k !== 'onb-name') return;
     curOnb.dataset.named = 'true';   /* a name you typed is kept when the step type changes */
     const v = e.target.value.trim() || 'Untitled onboarding';
@@ -453,6 +477,7 @@
         /* the name follows the type (Form, or the original name) unless you have already named the step yourself */
         /* a step can only be grouped with steps of its own type, so changing the type takes it out of its group */
         const og = groupOf.get(curOnb.dataset.node); if (og) { groupOf.delete(curOnb.dataset.node); if (membersOf(og).length < 2) membersOf(og).forEach(i => groupOf.delete(i)); }
+        autoGroup(curOnb);
         refreshGroupUI();
         applyType(curOnb); renderOnbPane(curOnb);
       }
@@ -471,14 +496,19 @@
   renderOnbPane(curOnb);
 
   /* ---- trigger: pick which onboarding event this trigger waits for ---- */
-  const TRIGGERS = ['A lease is signed', 'Onboarding is started', 'Onboarding is sent', 'Onboarding is completed', 'A step is completed', 'Onboarding is overdue', 'An application is approved', 'A security deposit is paid', 'Renters insurance is verified', 'Move-in date is reached', 'A prospect becomes a tenant'];
-  const trigOpt = t => { const x = t.replace(/^When /, ''); return x.charAt(0).toUpperCase() + x.slice(1); };   /* canvas text -> option */
-  const trigText = o => 'When ' + o.charAt(0).toLowerCase() + o.slice(1);                                      /* option -> canvas text */
+  /* Type (who the workflow is about), then the Trigger: [option, text on the canvas] */
+  const TRIG = {
+    Prospect: [['Lease is signed', 'When a lease is signed'], ['Onboarding is started', 'When onboarding is started'], ['Onboarding is sent', 'When onboarding is sent'], ['Onboarding is completed', 'When onboarding is completed'], ['Step is completed', 'When a step is completed'], ['Onboarding is overdue', 'When onboarding is overdue'], ['Application is approved', 'When an application is approved'], ['Security deposit is paid', 'When a security deposit is paid'], ['Renters insurance is verified', 'When renters insurance is verified'], ['Move-in date is reached', 'When move-in date is reached'], ['Prospect becomes a tenant', 'When a prospect becomes a tenant']],
+    Tenant: [['Lease is renewed', 'When a lease is renewed'], ['Move-out is scheduled', 'When a move-out is scheduled'], ['Rent is overdue', 'When rent is overdue']]
+  };
+  const trigType = node => node.dataset.ttype || 'Prospect';
+  const trigOpt = (node, text) => { const f = TRIG[trigType(node)].find(x => x[1] === text); return f ? f[0] : text.replace(/^When (an? )?/, '').replace(/^./, c => c.toUpperCase()); };   /* canvas text -> option */
+  const trigText = (node, opt) => { const f = TRIG[trigType(node)].find(x => x[0] === opt); return f ? f[1] : 'When ' + opt.charAt(0).toLowerCase() + opt.slice(1); };   /* option -> canvas text */
   let curTrig = null;
   function renderTrigger(node) {
-    curTrig = node; const cur = trigOpt($('.ag-node__text', node).textContent.trim());
-    paneTrig.innerHTML = headHtml('schedule', 'trig', 'Trigger', $('.ag-node__text', node).textContent.trim(), delAttr(node)) +
-      '<div class="ag-sec"><div class="ag-sec__head rmx-type-paragraph-s-semibold">Settings</div><div class="ag-sec__body">' + dd('Trigger', cur, TRIGGERS.includes(cur) ? TRIGGERS : TRIGGERS.concat(cur), 'trigger') + '</div></div>' +
+    curTrig = node; const text = $('.ag-node__text', node).textContent.trim(), cur = trigOpt(node, text), opts = TRIG[trigType(node)].map(x => x[0]);
+    paneTrig.innerHTML = headHtml('schedule', 'trig', 'Trigger', text, delAttr(node)) +
+      '<div class="ag-sec"><div class="ag-sec__head rmx-type-paragraph-s-semibold">Settings</div><div class="ag-sec__body">' + dd('Type', trigType(node), Object.keys(TRIG), 'ttype') + dd('Trigger', cur, opts.includes(cur) ? opts : opts.concat(cur), 'trigger') + '</div></div>' +
       '<div class="ag-sec" data-ag-connsec></div>';
     renderConns(node, $('[data-ag-connsec]', paneTrig));
   }
@@ -489,30 +519,32 @@
     if (t) { e.stopPropagation(); const d = t.closest('[data-ag-dd]'), m = $('[data-ag-menu]', d), open = !m.hidden; closeAll(); m.hidden = open; d.dataset.open = String(!open); return; }
     const o = e.target.closest('[data-ag-menu] [data-value]');
     if (o) {
-      const d = o.closest('[data-ag-dd]'); $('[data-ag-value]', d).textContent = o.dataset.value;
-      $$('[data-value]', d).forEach(x => x.removeAttribute('aria-selected')); o.setAttribute('aria-selected', 'true'); closeAll();
-      $('.ag-node__text', curTrig).textContent = trigText(o.dataset.value); $('.ag-insp__title', paneTrig).textContent = trigText(o.dataset.value); draw(); renderConns(curTrig, $('[data-ag-connsec]', paneTrig));
+      const d = o.closest('[data-ag-dd]'), v = o.dataset.value; closeAll();
+      if (d.dataset.k === 'ttype') {   /* a different type has its own triggers: the first one is picked */
+        curTrig.dataset.ttype = v; $('.ag-node__text', curTrig).textContent = TRIG[v][0][1]; draw(); renderTrigger(curTrig); return;
+      }
+      $('[data-ag-value]', d).textContent = v;
+      $$('[data-value]', d).forEach(x => x.removeAttribute('aria-selected')); o.setAttribute('aria-selected', 'true');
+      const text = trigText(curTrig, v); $('.ag-node__text', curTrig).textContent = text; $('.ag-insp__title', paneTrig).textContent = text; draw(); renderConns(curTrig, $('[data-ag-connsec]', paneTrig));
     }
   });
   document.addEventListener('click', e => { if (!e.target.closest('[data-ag-dd]')) $$('[data-ag-menu]', paneTrig).forEach(m => { if (!m.closest('[data-ag-connsec]')) { m.hidden = true; m.closest('[data-ag-dd]').dataset.open = 'false'; } }); });
   /* ---- notify: who gets told ---- */
-  const WHO = [['Property manager', 'the PM'], ['Leasing agent', 'the leasing agent'], ['Prospect', 'the prospect'], ['Maintenance team', 'the maintenance team'], ['Accounting', 'accounting']];
+  const WHO = [['Property Manager', 'PM'], ['Leasing Agent', 'the leasing agent'], ['Prospect', 'the prospect'], ['Maintenance Team', 'the maintenance team'], ['Accounting', 'accounting']];
   const noteState = new Map(); let curNote = null;
-  const notifySet = node => { if (!noteState.has(node)) noteState.set(node, new Set(['Property manager'])); return noteState.get(node); };
+  const notifySet = node => { if (!noteState.has(node)) noteState.set(node, new Set(['Property Manager'])); return noteState.get(node); };
   const PEOPLE = [['Maria Santos', 'Leasing Manager'], ['Daniel Okafor', 'Property Manager'], ['Priya Patel', 'Accounting'], ['Tom Reyes', 'Maintenance Lead'], ['Jordan Lee', 'Regional Manager'], ['Aisha Khan', 'Compliance']];
   const notePeople = new Map();
   const peopleOf = node => { if (!notePeople.has(node)) notePeople.set(node, []); return notePeople.get(node); };
   function notifyLabel(set, people) {
     const names = WHO.filter(w => set.has(w[0])).map(w => w[1]).concat(people || []);
     const who = names.length === 0 ? 'no one' : names.length === 1 ? names[0] : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1];
-    return 'Notify ' + who + ' that onboarding was completed';
+    return 'Notify ' + who + ' that Onboarding is completed';
   }
   function renderNotify(node) {
     curNote = node; const set = notifySet(node);
-    paneNote.innerHTML = headHtml('campaign-outline', 'note', 'Notify', $('.ag-node__text', node).textContent.trim(), delAttr(node)) +
-      '<div class="ag-sec"><div class="ag-sec__head rmx-type-paragraph-s-semibold">Settings</div><div class="ag-sec__body"><div class="ag-group"><span class="rmx-field__label">Who to notify</span><div class="ag-checks">' +
-      WHO.map(w => chk('who:' + w[0], w[0], set.has(w[0]))).join('') + '</div></div>' +
-      '<div class="ag-group"><span class="rmx-field__label">Specific person</span><div class="rmx-field ag-people" data-ag-people data-rmx-component="Input Field"><div class="rmx-field__box">' + ic('search') + '<input type="text" data-k="people-q" placeholder="Search people" autocomplete="off" aria-label="Search people"></div><div class="rmx-menu rmx-menu--list" data-ag-people-menu hidden></div></div><div class="ag-chips" data-ag-chips>' + chipsHtml(node) + '</div></div>' +
+    paneNote.innerHTML = headHtml('bolt', 'note', 'Action', $('.ag-node__text', node).textContent.trim(), delAttr(node)) +
+      '<div class="ag-sec"><div class="ag-sec__head rmx-type-paragraph-s-semibold">Settings</div><div class="ag-sec__body">' + dd('Action Type', 'Notify', ['Notify'], 'acttype') + dd('Who to notify', whoCur(node), WHO.map(w => w[0]).concat(PEOPLE.map(p => p[0])), 'who') +
             '<div class="rmx-field" data-rmx-component="Text Box"><div class="ag-fieldhead"><span class="rmx-field__label">Message</span>' +
       '<div class="ag-tpl" data-ag-tpl><button type="button" class="ag-iconbtn" aria-label="Choose a message template" aria-haspopup="menu" data-ag-tpl-btn>' + ic('menu') + '</button>' +
       '<div class="rmx-menu rmx-menu--list ag-tpl__menu" role="menu" data-ag-tpl-menu hidden><div class="ag-tpl__head rmx-type-label-s-regular">Message templates</div>' +
@@ -521,29 +553,27 @@
       '<div class="ag-sec" data-ag-connsec></div>';
     renderConns(node, $('[data-ag-connsec]', paneNote));
   }
-  /* specific people: search, pick to add a chip, x to remove */
-  const chipsHtml = node => peopleOf(node).map(n => '<span class="rmx-pill ag-chip" data-person="' + esc(n) + '">' + esc(n) + '<button type="button" class="ag-chip__x" aria-label="Remove ' + esc(n) + '" data-rm-person>' + ic('close', 'rmx-icon rmx-icon--16') + '</button></span>').join('');
-  function peopleMenu(q) {
-    const m = $('[data-ag-people-menu]', paneNote), chosen = peopleOf(curNote), hits = PEOPLE.filter(p => !chosen.includes(p[0]) && (p[0] + ' ' + p[1]).toLowerCase().includes(q.trim().toLowerCase()));
-    m.innerHTML = hits.length ? hits.map(p => '<button type="button" data-person-add="' + esc(p[0]) + '">' + esc(p[0]) + ' <span class="ag-menu__sub">' + esc(p[1]) + '</span></button>').join('') : '<div class="ag-menu__none rmx-type-label-s-regular">No matching people</div>';
-    m.hidden = false;
-  }
-  function peopleChanged() {
-    const text = notifyLabel(notifySet(curNote), peopleOf(curNote));
-    $('.ag-node__text', curNote).textContent = text; $('.ag-insp__title', paneNote).textContent = text; $('[data-ag-chips]', paneNote).innerHTML = chipsHtml(curNote); draw();
-  }
-  paneNote.addEventListener('input', e => { if (e.target.dataset.k === 'people-q') peopleMenu(e.target.value); });
-  paneNote.addEventListener('focusin', e => { if (e.target.dataset && e.target.dataset.k === 'people-q') peopleMenu(e.target.value); });
+  /* who to notify: one dropdown of roles and people */
+  const whoCur = node => { const pp = peopleOf(node); return pp.length ? pp[0] : ([...notifySet(node)][0] || WHO[0][0]); };
+  const whoText = node => notifyLabel(notifySet(node), peopleOf(node));
   paneNote.addEventListener('click', e => {
-    const add = e.target.closest('[data-person-add]');
-    if (add && curNote) { peopleOf(curNote).push(add.dataset.personAdd); const q = $('[data-k="people-q"]', paneNote); q.value = ''; $('[data-ag-people-menu]', paneNote).hidden = true; peopleChanged(); return; }
-    const rm = e.target.closest('[data-rm-person]');
-    if (rm && curNote) { const n = rm.closest('[data-person]').dataset.person, list = peopleOf(curNote); list.splice(list.indexOf(n), 1); peopleChanged(); }
+    if (!curNote || e.target.closest('[data-ag-connsec]')) return;
+    const closeAll = () => $$('[data-ag-menu]', paneNote).forEach(m => { if (!m.closest('[data-ag-connsec]')) { m.hidden = true; m.closest('[data-ag-dd]').dataset.open = 'false'; } });
+    const t = e.target.closest('[data-ag-trigger]');
+    if (t) { e.stopPropagation(); const d = t.closest('[data-ag-dd]'), m = $('[data-ag-menu]', d), open = !m.hidden; closeAll(); m.hidden = open; d.dataset.open = String(!open); return; }
+    const o = e.target.closest('[data-ag-menu] [data-value]');
+    if (o) {
+      const d = o.closest('[data-ag-dd]'), v = o.dataset.value; $('[data-ag-value]', d).textContent = v; closeAll();
+      if (d.dataset.k === 'who') {
+        if (WHO.some(w => w[0] === v)) { noteState.set(curNote, new Set([v])); notePeople.set(curNote, []); } else { noteState.set(curNote, new Set()); notePeople.set(curNote, [v]); }
+        const text = whoText(curNote); $('.ag-node__text', curNote).textContent = text; $('.ag-insp__title', paneNote).textContent = text; draw();
+      }
+    }
   });
-  document.addEventListener('click', e => { if (!e.target.closest('[data-ag-people]')) { const m = $('[data-ag-people-menu]', paneNote); if (m) m.hidden = true; } });
+  document.addEventListener('click', e => { if (!e.target.closest('[data-ag-dd]')) $$('[data-ag-menu]', paneNote).forEach(m => { if (!m.closest('[data-ag-connsec]')) { m.hidden = true; m.closest('[data-ag-dd]').dataset.open = 'false'; } }); });
 
   /* message templates: picking one fills the message field */
-  const TPLS = [['Onboarding completed', '{Prospect} has completed all onboarding steps for {Unit}.'], ['Onboarding needs attention', '{Prospect} still has onboarding steps outstanding for {Unit}. Please follow up.'], ['Onboarding overdue', 'Onboarding for {Prospect} in {Unit} is overdue.'], ['Documents received', '{Prospect} has uploaded the requested documents for {Unit}.']];
+  const TPLS = [['Onboarding completed', '[Prospect] has completed all onboarding steps for [Unit].'], ['Onboarding needs attention', '[Prospect] still has onboarding steps outstanding for [Unit]. Please follow up.'], ['Onboarding overdue', 'Onboarding for [Prospect] in [Unit] is overdue.'], ['Documents received', '[Prospect] has uploaded the requested documents for [Unit].']];
   const noteMsg = new Map();
   const closeTpl = () => { const m = $('[data-ag-tpl-menu]', paneNote); if (m) { m.hidden = true; $('[data-ag-tpl-btn]', paneNote).setAttribute('aria-expanded', 'false'); } };
   paneNote.addEventListener('input', e => { if (e.target.dataset.k === 'note-msg' && curNote) noteMsg.set(curNote, e.target.value); });
@@ -554,50 +584,51 @@
     if (t && curNote) { const msg = TPLS[+t.dataset.tpl][1]; $('[data-k="note-msg"]', paneNote).value = msg; noteMsg.set(curNote, msg); closeTpl(); }
   });
   document.addEventListener('click', e => { if (!e.target.closest('[data-ag-tpl]')) closeTpl(); });
-  paneNote.addEventListener('click', e => {
-    const c = e.target.closest('label.rmx-check'); if (!c || !curNote) return;
-    setTimeout(() => {
-      const set = notifySet(curNote), name = c.dataset.k.replace(/^who:/, '');
-      if (c.dataset.checked === 'true') set.add(name); else set.delete(name);
-      const text = notifyLabel(set, peopleOf(curNote));
-      $('.ag-node__text', curNote).textContent = text; $('.ag-insp__title', paneNote).textContent = text; draw();
-    }, 0);
-  });
-
   /* ---- condition: the tests that decide whether the branch runs ---- */
-  const CFIELDS = ['Prospect has a pet', 'Prospect has a vehicle', 'Unit requires move-in coordination', 'Unit', 'Record status', 'Lease type', 'Property'];
-  const COPS = ['is', 'is not'], CMATCH = { any: 'Any condition is true', all: 'All conditions are true' };
-  const INIT = { c1: [['Prospect has a pet', 'is', 'Yes']], c2: [['Prospect has a vehicle', 'is', 'Yes']], c3: [['Unit requires move-in coordination', 'is', 'Yes'], ['Unit', 'is', '2B/2B']] };
+  const CFIELDS = ['Onboarding Status', 'Prospect has a pet', 'Prospect has a vehicle', 'Unit requires move-in coordination', 'Unit', 'Record status', 'Lease type', 'Property'];
+  const COPS = ['is equal to', 'is not equal to'], CMATCH = { any: 'Any condition is true', all: 'All conditions are true' };
+  const INIT = { c1: [['Onboarding Status', 'is equal to', 'Complete']] };
   const condState = new Map(); let curCond = null;
   function condOf(node) {
     if (!condState.has(node)) {
-      const id = node.dataset.node, tests = (INIT[id] || [['Record status', 'is', 'Active']]).map(t => ({ field: t[0], op: t[1], val: t[2] }));
-      condState.set(node, { match: id === 'c3' ? 'any' : 'all', tests });
+      const id = node.dataset.node, tests = (INIT[id] || [['Record status', 'is equal to', 'Active']]).map(t => ({ field: t[0], op: t[1], val: t[2] }));
+      condState.set(node, { match: id === 'c3' ? 'any' : 'all', tests, after: id === 'c1' ? { n: '48', unit: 'hours' } : { n: '', unit: 'hours' } });   /* after: how long to wait after the trigger before checking */
     }
     return condState.get(node);
   }
   /* what each field can be compared with: a fixed list of choices, or free text (null) */
-  const CVALUES = { 'Prospect has a pet': ['Yes', 'No'], 'Prospect has a vehicle': ['Yes', 'No'], 'Unit requires move-in coordination': ['Yes', 'No'], 'Record status': ['Active', 'Inactive'], 'Lease type': ['Fixed term', 'Month-to-month'], 'Unit': null, 'Property': null };
+  const CVALUES = { 'Onboarding Status': ['Complete', 'In progress', 'Not started', 'Overdue'], 'Prospect has a pet': ['Yes', 'No'], 'Prospect has a vehicle': ['Yes', 'No'], 'Unit requires move-in coordination': ['Yes', 'No'], 'Record status': ['Active', 'Inactive'], 'Lease type': ['Fixed term', 'Month-to-month'], 'Unit': null, 'Property': null };
   const optsFor = t => CVALUES[t.field] ? (CVALUES[t.field].includes(t.val) ? CVALUES[t.field] : CVALUES[t.field].concat(t.val)) : null;
   const firstVal = f => CVALUES[f] ? CVALUES[f][0] : '';
   /* plain-language wording for yes/no fields, e.g. "prospect has a pet" / "prospect has no pet" */
   const YES = { 'Prospect has a pet': ['prospect has a pet', 'prospect has no pet'], 'Prospect has a vehicle': ['prospect has a vehicle', 'prospect has no vehicle'], 'Unit requires move-in coordination': ['unit requires move-in coordination', "unit doesn't require move-in coordination"] };
   function phrase(t) {
-    if (YES[t.field] && (t.val === 'Yes' || t.val === 'No')) return YES[t.field][(t.val === 'Yes') === (t.op === 'is') ? 0 : 1];
+    if (YES[t.field] && (t.val === 'Yes' || t.val === 'No')) return YES[t.field][(t.val === 'Yes') === (t.op === 'is equal to') ? 0 : 1];
     return t.field.toLowerCase() + ' ' + t.op + ' ' + (t.val || '…');
   }
-  const condLabel = c => 'If ' + c.tests.map(phrase).join(c.match === 'any' ? ' OR ' : ' AND ');
-  const condSummary = c => 'Goes on to the next step when ' + c.tests.map(phrase).join(c.match === 'any' ? ' or ' : ' and ') + '. Otherwise this branch is skipped.';
+  const afterText = c => { const n = +c.after.n; return n > 0 ? n + ' ' + (n === 1 ? c.after.unit.replace(/s$/, '') : c.after.unit) : ''; };
+  const condLabel = c => {
+    const t = c.tests, a = afterText(c);
+    if (t.length === 1 && t[0].field === 'Onboarding Status' && t[0].op === 'is equal to' && t[0].val === 'Complete') return 'Is Onboarding complete' + (a ? ' within ' + a : '');
+    return 'If ' + t.map(phrase).join(c.match === 'any' ? ' OR ' : ' AND ') + (a ? ', checked after ' + a : '');
+  };
+  const condSummary = c => 'Takes the Yes path when ' + c.tests.map(phrase).join(c.match === 'any' ? ' or ' : ' and ') + '. Otherwise it takes the No path.';
+  /* "If yes, go to" / "If no, go to": the two lines out of a condition */
+  const routeOf = (node, lab) => edges.find(e => e.a === node.dataset.node && e.label === lab);
+  const routeDd = (node, lab) => {
+    const e = routeOf(node, lab), opts = $$('.ag-node[data-node]').map(n => n.dataset.node).filter(i => i !== node.dataset.node).map(nodeName);
+    return '<div class="ag-then"><span class="ag-edgelabel ag-then__chip rmx-type-label-s-regular">' + lab + '</span>' + dd('', e ? nodeName(e.b) : 'Choose a step', opts, 'route-' + lab) + '</div>';
+  };
   function renderCondition(node) {
     curCond = node; const c = condOf(node), text = $('.ag-node__text', node).textContent.trim();
     paneCond.innerHTML = headHtml('call-split', 'cond', 'Condition', text, delAttr(node)) +
       '<div class="ag-sec"><div class="ag-sec__head rmx-type-paragraph-s-semibold">Condition</div><div class="ag-sec__body">' +
-      (c.tests.length > 1 ? dd('Goes on when', CMATCH[c.match], Object.values(CMATCH), 'match') : '') +
-      c.tests.map((t, i) => '<div class="ag-test" data-i="' + i + '">' + dd('', t.field, CFIELDS.includes(t.field) ? CFIELDS : CFIELDS.concat(t.field), 'field') +
+      '<div class="ag-when"><span class="rmx-type-paragraph-s-semibold">Wait</span><div class="ag-after"><div class="rmx-field" data-rmx-component="Input Field"><div class="rmx-field__box"><input type="number" min="1" data-k="after-n" value="' + esc(c.after.n) + '" placeholder="Now" aria-label="Wait before checking" title="Leave blank to check straight away"></div></div>' + dd('', c.after.unit, ['minutes', 'hours', 'days'], 'after-unit') + '</div><span class="rmx-type-paragraph-s-regular">then check</span></div>' +
+      '<div class="ag-ifhead"><span class="rmx-type-paragraph-s-semibold">If</span><button type="button" class="ag-link rmx-type-paragraph-s-regular" data-act="add-test">' + ic('add') + 'Add condition</button></div>' +
+      c.tests.map((t, i) => (i ? '<div class="ag-andor" role="group" aria-label="Match">' + ['all', 'any'].map(m => '<button type="button" class="ag-andor__btn rmx-type-label-s-regular" data-act="match" data-m="' + m + '" aria-pressed="' + (c.match === m) + '">' + (m === 'all' ? 'AND' : 'OR') + '</button>').join('') + '</div>' : '') + '<div class="ag-test" data-i="' + i + '">' + dd('', t.field, CFIELDS.includes(t.field) ? CFIELDS : CFIELDS.concat(t.field), 'field') +
         '<div class="ag-test__row">' + dd('', t.op, COPS, 'op') + (optsFor(t) ? dd('', t.val, optsFor(t), 'val') : '<div class="rmx-field" data-rmx-component="Input Field"><div class="rmx-field__box"><input type="text" data-k="val" value="' + esc(t.val) + '" placeholder="Enter a value" aria-label="Value"></div></div>') + '</div>' +
         (c.tests.length > 1 ? '<button type="button" class="ag-link rmx-type-label-m-regular" data-act="del-test">' + ic('delete-filled') + 'Remove condition</button>' : '') + '</div>').join('') +
-      '<div><button type="button" class="ag-link rmx-type-paragraph-s-regular" data-act="add-test">' + ic('add-circle') + 'Add condition</button></div>' +
-      '<div class="ag-info">' + ic('lightbulb', 'rmx-icon ag-info__ico') + '<p class="ag-info__text rmx-type-paragraph-s-regular" data-ag-summary>' + esc(condSummary(c)) + '</p></div></div></div>' +
+      '<span class="rmx-type-paragraph-s-semibold">Then</span>' + routeDd(node, 'yes') + routeDd(node, 'no') + '</div></div>' +
       '<div class="ag-sec" data-ag-connsec></div>';
     renderConns(node, $('[data-ag-connsec]', paneCond));
   }
@@ -609,7 +640,9 @@
     draw();
   };
   paneCond.addEventListener('input', e => {
-    const k = e.target.dataset.k, row = e.target.closest('.ag-test'); if (k !== 'val' || !row) return;
+    const k = e.target.dataset.k, row = e.target.closest('.ag-test');
+    if (k === 'after-n') { condOf(curCond).after.n = e.target.value; setSummary(); return; }
+    if (k !== 'val' || !row) return;
     condOf(curCond).tests[+row.dataset.i].val = e.target.value; setSummary();
   });
   paneCond.addEventListener('click', e => {
@@ -621,19 +654,25 @@
     if (o) {
       const d = o.closest('[data-ag-dd]'), v = o.dataset.value, k = d.dataset.k, row = d.closest('.ag-test');
       $('[data-ag-value]', d).textContent = v; $$('[data-value]', d).forEach(x => x.removeAttribute('aria-selected')); o.setAttribute('aria-selected', 'true'); closeAll();
-      if (k === 'match') c.match = v === CMATCH.all ? 'all' : 'any';
+      if (k === 'route-yes' || k === 'route-no') {   /* where the Yes / No path goes: re-points (or adds) that line */
+        const lab = k.slice(6), id = $$('.ag-node[data-node]').map(n => n.dataset.node).find(i => nodeName(i) === v), e = routeOf(curCond, lab);
+        if (id) { if (e) e.b = id; else edges.push({ a: curCond.dataset.node, b: id, loop: false, hidden: false, label: lab }); }
+        renderConns(curCond, $('[data-ag-connsec]', paneCond)); draw(); return;
+      }
+      if (k === 'after-unit') c.after.unit = v;
+      else if (k === 'match') c.match = v === CMATCH.all ? 'all' : 'any';
       else if (row) { const t = c.tests[+row.dataset.i]; t[k] = v; if (k === 'field') { t.val = firstVal(v); setSummary(); renderCondition(curCond); return; } }
       setSummary(); return;
     }
     const a = e.target.closest('[data-act]');
     if (a) {
-      if (a.dataset.act === 'add-test') { const f = CFIELDS.find(x => !c.tests.some(t => t.field === x)) || CFIELDS[0]; c.tests.push({ field: f, op: 'is', val: firstVal(f) }); }
+      if (a.dataset.act === 'add-test') { const f = CFIELDS.find(x => !c.tests.some(t => t.field === x)) || CFIELDS[0]; c.tests.push({ field: f, op: 'is equal to', val: firstVal(f) }); }
+      if (a.dataset.act === 'match') c.match = a.dataset.m;
       if (a.dataset.act === 'del-test') c.tests.splice(+a.closest('.ag-test').dataset.i, 1);
       setSummary(); renderCondition(curCond);
     }
   });
   document.addEventListener('click', e => { if (!e.target.closest('[data-ag-dd]')) $$('[data-ag-menu]', paneCond).forEach(m => { m.hidden = true; m.closest('[data-ag-dd]').dataset.open = 'false'; }); });
-  $('[data-ag-save]').addEventListener('click', () => RMX.toast('Workflow saved'));
 
   /* ---- undo and reset: snapshots of the whole workflow (nodes, steps, settings, connections, groups) ---- */
   const flow = $('[data-ag-flow]');
@@ -665,10 +704,9 @@
   /* give every step, condition and notification its settings up front, so merely selecting one is not a change */
   $$('.ag-step').forEach(stateOf); $$('.ag-node--condition').forEach(condOf); $$('.ag-node--notify').forEach(n => { notifySet(n); peopleOf(n); });
   const hist = [snapshot()], initial = hist[0]; let hi = 0, busy = false;
-  const undoBtn = $('[data-ag-undo]'), resetBtn = $('[data-ag-reset]');
+  const undoBtn = $('[data-ag-undo]'), cancelBtn = $('[data-ag-cancel]'), saveBtn = $('[data-ag-save]'); let saved = initial;   /* Save marks the workflow as saved; Cancel goes back to it */
   function syncHist() {
     undoBtn.classList.toggle('is-off', hi === 0); undoBtn.setAttribute('aria-disabled', String(hi === 0));
-    resetBtn.classList.toggle('is-off', hist[hi] === initial); resetBtn.setAttribute('aria-disabled', String(hist[hi] === initial));
   }
   function commit() {
     if (busy) return;
@@ -678,12 +716,13 @@
     syncHist();
   }
   function undo() { if (hi === 0) return; busy = true; hi--; restore(hist[hi]); busy = false; syncHist(); }
-  function reset() { if (hist[hi] === initial) return; busy = true; restore(initial); hist.splice(hi + 1); hist.push(initial); hi = hist.length - 1; busy = false; syncHist(); }
+  function cancel() { if (hist[hi] === saved) return; busy = true; restore(saved); hist.splice(hi + 1); hist.push(saved); hi = hist.length - 1; busy = false; syncHist(); }
   let ct; const schedule = ms => { clearTimeout(ct); ct = setTimeout(commit, ms); };
-  ['click', 'drop', 'change'].forEach(t => document.addEventListener(t, e => { if (e.target.closest && e.target.closest('[data-ag-undo], [data-ag-reset]')) return; schedule(80); }, true));
+  ['click', 'drop', 'change'].forEach(t => document.addEventListener(t, e => { if (e.target.closest && e.target.closest('[data-ag-undo], [data-ag-cancel]')) return; schedule(80); }, true));
   document.addEventListener('input', () => schedule(500), true);
   undoBtn.addEventListener('click', () => { clearTimeout(ct); commit(); undo(); });
-  resetBtn.addEventListener('click', () => { clearTimeout(ct); commit(); reset(); });
+  cancelBtn.addEventListener('click', () => { clearTimeout(ct); commit(); cancel(); });
+  saveBtn.addEventListener('click', () => { clearTimeout(ct); commit(); saved = hist[hi]; RMX.toast('Workflow saved'); });
   document.addEventListener('keydown', e => {
     if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && !/^(INPUT|TEXTAREA)$/.test((e.target.tagName || ''))) { e.preventDefault(); clearTimeout(ct); commit(); undo(); }
   });
@@ -697,9 +736,10 @@
   /* what can this item swap with? steps: their neighbours in the RMR step; nodes on the main line (not part of a branch): their neighbours on the line; added nodes: their neighbours in the bottom row */
   function moveTargets(el) {
     if (el.classList.contains('ag-step') || (el.parentElement && el.parentElement.hasAttribute('data-ag-extra'))) return { up: el.previousElementSibling, down: el.nextElementSibling };
-    const rows = $$('.ag-row--t1, .ag-row--onb, .ag-row--t2, .ag-row--notify, .ag-row--ins'), i = rows.indexOf(el.parentElement);
+    const rows = $$('.ag-row--t1, .ag-row--onb, .ag-row--cond, .ag-row--notify, .ag-row--ins'), i = rows.indexOf(el.parentElement);
     if (i < 0) return { up: null, down: null };
-    const at = k => (rows[k] ? $('.ag-node', rows[k]) : null);
+    const at = k => (rows[k] && !rows[k].classList.contains('ag-row--cond') ? $('.ag-node', rows[k]) : null);   /* the condition and what hangs off it stay put */
+    if (rows[i].classList.contains('ag-row--cond')) return { up: null, down: null };
     return { up: i > 0 ? at(i - 1) : null, down: i < rows.length - 1 ? at(i + 1) : null };
   }
   function updateBar() {

@@ -4,9 +4,9 @@
    design with no Foundations token; they are named once here. See PROTOTYPE.md. */
 :root {
   --ag-trigger: #3f7e1f;  --ag-trigger-bg: #f2f8ed;  --ag-trigger-line: #cbe3b8;
-  --ag-onboarding: var(--icon-quaternary); --ag-onboarding-bg: #ebf3fa; --ag-onboarding-line: #adceeb;
+  --ag-onboarding: var(--icon-quaternary); --ag-onboarding-bg: #ebf3fa; --ag-onboarding-line: #adceeb;  --ag-rmr-bg: #dee4e9; --ag-rmr-line: #bbc8d2;
   --ag-condition: #6b28cc; --ag-condition-bg: #f4f0fb; --ag-condition-line: #d2c2ef;
-  --ag-notify: #f58220;   --ag-notify-bg: #fdf3ea;   --ag-notify-line: #f6cfa8;
+  --ag-notify: #008dd5;   --ag-notify-bg: #eaf5fc;   --ag-notify-line: #cedbe7;   /* the Action node (blue) */
   --ag-action: #008dd5;   --ag-assign: #a85e0e;      --ag-wait: #0f766e;
   --ag-workflow-bg: #ede2ff;
   --ag-dot: 39.3px;      /* grid spacing at 100%; scaled with the zoom */
@@ -79,9 +79,9 @@
 .ag-row { display: flex; align-items: flex-start; }
 .ag-row--t1 { padding-left: 563px; }
 .ag-row--onb { padding-left: 475px; margin-top: 45px; }
-.ag-row--branches { margin-top: 65px; padding-left: 27px; gap: 72px; }
+.ag-row--cond { position: relative; padding-left: 557px; margin-top: 52px; }
 .ag-row--t2 { padding-left: 557px; margin-top: 115px; }
-.ag-row--notify { padding-left: 557px; margin-top: 45px; }
+.ag-row--notify { padding-left: 557px; margin-top: 52px; }
 .ag-col { display: flex; flex-direction: column; width: 376px; flex: none; }
 .ag-col__cond { margin-bottom: 44px; }
 /* Column offsets and gaps are the Figma frame's measured positions. */
@@ -94,10 +94,10 @@
 .ag-node--trigger { background: var(--ag-trigger-bg); border-color: var(--ag-trigger-line); width: 214px; }
 .ag-node--condition { background: var(--ag-condition-bg); border-color: var(--ag-condition-line); width: 214px; }
 .ag-node--notify { background: var(--ag-notify-bg); border-color: var(--ag-notify-line); width: 214px; }
-.ag-node--onboarding { background: var(--ag-onboarding-bg); border-color: var(--ag-onboarding-line); width: 376px; padding: 9px 11px; cursor: pointer; }
+.ag-node--onboarding { background: var(--ag-rmr-bg); border-color: var(--ag-rmr-line); width: 376px; padding: 9px 11px; cursor: pointer; }
 /* Selected node: its own border colour, darker (the tag colour), plus a shadow. */
 .ag-node.is-selected { box-shadow: var(--dropshadow-md); }
-.ag-node--onboarding.is-selected { border-color: var(--border-secondary); }
+.ag-node--onboarding.is-selected { border-color: var(--border-quaternary); }
 .ag-node--trigger.is-selected { border-color: var(--ag-trigger); }
 .ag-node--condition.is-selected { border-color: var(--ag-condition); }
 .ag-node--notify.is-selected { border-color: var(--ag-notify); }
@@ -225,7 +225,7 @@ body.ag-resizing { cursor: col-resize; user-select: none; }
 .ag-insp__kind { color: var(--text-disabled); text-transform: uppercase; letter-spacing: .04em; line-height: 20px; }
 .ag-insp__title { color: var(--text-secondary); line-height: 20px; }
 .ag-test { display: flex; flex-direction: column; gap: var(--spacing-xs); padding: var(--spacing-sm); border: 1px solid var(--border-primary); border-radius: var(--radius-sm); }
-.ag-test__row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--spacing-xs); align-items: start; }
+.ag-test__row { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--spacing-xs); align-items: start; }
 .ag-test .rmx-field, .ag-test__row .rmx-field { width: 100%; }
 .ag-summary { margin: 0; padding: var(--spacing-sm); background: var(--component-input-default); border: 1px solid var(--border-primary); border-radius: var(--radius-sm); color: var(--text-primary); }
 
@@ -368,10 +368,52 @@ body.ag-resizing { cursor: col-resize; user-select: none; }
 .ag-gtag { margin-left: auto; padding: 0 var(--spacing-xs); border-radius: var(--radius-lg); background: var(--grp); color: var(--text-inverse); white-space: nowrap; }
 
 /* RMR step of type Form: one form card instead of the list of steps. */
-.ag-node[data-steptype="Form"] > .ag-node__steps { display: none; }
+.ag-node[data-steptype="Form"] > .ag-node__steps, .ag-node[data-steptype="Notification"] > .ag-node__steps { display: none; }
 
 /* Available steps in the Onboarding Steps list: a light blue left edge (steps that can only be added once and already are stay gray). */
 .ag-pal-step:not(.is-used) .ag-pal-step__bar { background: var(--background-brand-primary); }
 
 /* A Form RMR step has nothing to collapse, so it has no chevron. */
-.ag-node[data-steptype="Form"] .ag-chev { display: none; }
+.ag-node[data-steptype="Form"] .ag-chev, .ag-node[data-steptype="Notification"] .ag-chev { display: none; }
+
+/* An RMR step with no steps in it hugs its title and has nothing to collapse. */
+.ag-node--onboarding:not(:has(.ag-step)) { width: 253px; }
+.ag-node--onboarding:not(:has(.ag-step)) .ag-chev { display: none; }
+/* The "No" branch: a step beside the condition, 140px to its right. */
+.ag-node--side { position: absolute; left: 911px; top: 0; }
+/* Yes / No chips on the lines that leave a condition. */
+.ag-labels { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
+.ag-edgelabel { position: absolute; transform: translate(-50%, -50%); padding: 0 var(--spacing-xs); line-height: 18px; background: var(--container-primary); border: 1px solid var(--border-primary); border-radius: 3px; color: var(--text-secondary); text-transform: uppercase; }
+
+/* Footer bar (Undo / Save / Cancel) along the bottom of the builder. */
+.ag-foot { flex: none; display: flex; align-items: center; justify-content: flex-end; gap: var(--spacing-xs); height: 52px; padding: 0 var(--spacing-md); background: var(--background-footer); border-top: 1px solid var(--border-primary); }
+.ag-foot .rmx-btn[aria-disabled="true"] { opacity: .5; cursor: default; }
+/* Settings dialog: Properties, and who a hand off notifies. */
+.ag-settings { width: 440px; }
+.ag-settings__title { flex: 1; font: 400 20px/28px Roboto, sans-serif; }
+.ag-settings .rmx-overlay__header { justify-content: space-between; }
+.ag-settings__x { display: grid; place-items: center; background: none; border: 0; padding: 0; cursor: pointer; color: var(--icon-primary); }
+.ag-settings__body { display: flex; flex-direction: column; gap: var(--spacing-md); padding: var(--spacing-md); }
+.ag-settings__props { display: flex; align-items: flex-end; gap: var(--spacing-xs); }
+.ag-settings__props .rmx-field { flex: 1; }
+.ag-settings__head { margin-bottom: var(--spacing-xs); color: var(--text-secondary); }
+.ag-settings__card { display: flex; flex-direction: column; gap: var(--spacing-xs); padding: var(--spacing-md); border: 1px solid var(--border-primary); border-radius: var(--radius-sm); color: var(--text-primary); }
+.ag-settings__card p { margin: 0; }
+.ag-settings__card ul { margin: 0; padding-left: var(--spacing-md); }
+.ag-settings__card .rmx-field { align-self: stretch; width: 100%; }
+
+/* Condition settings: "If" with Add condition beside it, then a bordered box per group. */
+.ag-ifhead { display: flex; align-items: center; justify-content: space-between; }
+.ag-route { display: flex; flex-direction: column; gap: var(--spacing-xs); }
+.ag-box { padding: var(--spacing-sm); border: 1px solid var(--border-primary); border-radius: var(--radius-sm); }
+.ag-box .rmx-field { width: 100%; }
+.ag-after { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: var(--spacing-xs); }
+/* Condition: Wait row, If box, Then rows */
+.ag-when { display: flex; align-items: center; gap: var(--spacing-xs); }
+.ag-when .ag-after { flex: 1; }
+.ag-andor { display: flex; width: max-content; margin: var(--spacing-sm) 0; border: 1px solid var(--border-primary); border-radius: var(--radius-sm); overflow: hidden; }
+.ag-andor__btn { padding: 2px var(--spacing-sm); border: 0; background: var(--container-primary); color: var(--text-secondary); cursor: pointer; }
+.ag-andor__btn + .ag-andor__btn { border-left: 1px solid var(--border-primary); }
+.ag-andor__btn[aria-pressed="true"] { background: var(--toggle-selected-track); color: #fff; }
+.ag-then { display: grid; grid-template-columns: 40px minmax(0, 1fr); align-items: center; gap: var(--spacing-xs); }
+.ag-then__chip { position: static; transform: none; text-align: center; }
