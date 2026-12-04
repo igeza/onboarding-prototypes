@@ -15,7 +15,7 @@
     const A = box(N(a)), B = box(N(b)), y1 = A.b, y2 = B.t, d = y2 - y1;
     /* side by side (the "No" branch): one horizontal line across */
     const vlo = Math.max(A.t, B.t) + 8, vhi = Math.min(A.b, B.b) - 8;
-    if (vlo <= vhi && (B.l >= A.r || A.l >= B.r)) { const y = Math.min(vhi, Math.max(vlo, B.cy)), x1 = B.l >= A.r ? A.r : A.l, x2 = B.l >= A.r ? B.l : B.r; return { d: 'M' + x1 + ' ' + y + 'H' + x2, mx: (x1 + x2) / 2, my: y }; }
+    if (vlo <= vhi && (B.l >= A.r || A.l >= B.r)) { const y = Math.min(vhi, Math.max(vlo, (A.b - A.t <= B.b - B.t) ? A.cy : B.cy)), x1 = B.l >= A.r ? A.r : A.l, x2 = B.l >= A.r ? B.l : B.r; return { d: 'M' + x1 + ' ' + y + 'H' + x2, mx: (x1 + x2) / 2, my: y }; }
     /* straight where possible: if the two nodes overlap horizontally, run one vertical line through the overlap */
     if (Math.abs(A.cx - B.cx) <= 6) { const x = (A.cx + B.cx) / 2; return { d: 'M' + x + ' ' + y1 + 'V' + y2, mx: x, my: (y1 + y2) / 2 }; }
     /* otherwise: down, across, down (two bends with rounded corners). Lines merging into one node bend just above it, so they join together. */
@@ -26,7 +26,7 @@
     return { mx: (x1 + x2) / 2, my: ym, d: 'M' + x1 + ' ' + y1 + 'V' + (ym - r) + 'Q' + x1 + ' ' + ym + ' ' + (x1 + sx * r) + ' ' + ym + 'H' + (x2 - sx * r) + 'Q' + x2 + ' ' + ym + ' ' + x2 + ' ' + (ym + r) + 'V' + y2 };
   }
   /* the workflow's connections: what the chart draws AND what the inspector lists */
-  const edges = [['t1', 'onb'], ['onb', 't2'], ['onb', 'w1'], ['t2', 'n'], ['w1', 'r1']]
+  const edges = (JSON.parse(($('[data-ag-flow]').dataset.edges) || 'null') || [['t1', 'onb'], ['onb', 't2'], ['onb', 'w1'], ['t2', 'n'], ['w1', 'c1'], ['c1', 'r1', '', 'no']])   /* a screen can set its own with data-edges on the flow */
     .map(e => ({ a: e[0], b: e[1], loop: e[2] === 'loop', hidden: e[2] === 'hidden', back: e[2] === 'back', label: e[3] || '' }));   /* hidden: a real connection that is listed but not drawn; label: Yes / No out of a condition */
   /* a connection is a loop-back when its target already leads to its source (Remind prospect -> the condition that sent it) */
   function isBack(e) {
@@ -269,7 +269,7 @@
   canvas.addEventListener('drop', e => { if (libDrag) { e.preventDefault(); const t = libDrag; libDrag = null; addNode(t); } });
 
   /* ---- step settings: the same settings the Onboarding Template designer offers per step type ---- */
-  const FORMS = ['Pet Addendum', 'Pet Information', 'Gym Access', 'Notice to Vacate'];
+  const FORMS = ['Pet Addendum', 'Pet Information', 'Car Registration', 'Gym Access', 'Notice to Vacate'];
   const CALL = { 'Payment Setup': 'Payment Setup step displays Autopay options based on Charges & Payments settings.', 'Make a Payment': 'Make a Payment reflects payment options based on Payment Policies set for each property.' };
   const state = new Map(); let curEl = null;
   const esc = t => { const d = document.createElement('div'); d.textContent = t == null ? '' : t; return d.innerHTML; };
@@ -404,7 +404,7 @@
   document.addEventListener('click', e => { if (!e.target.closest('[data-ag-dd]')) closeConnMenus(); });
   /* ---- RMR groups: steps that are sent together share a letter and a colour ---- */
   const GLETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
-  const groupOf = new Map();   /* the starting workflow has no groups; group RMR steps with "Group with" */
+  const groupOf = new Map(JSON.parse($('[data-ag-flow]').dataset.groups || '[]'));   /* data-groups on the flow starts RMR steps grouped */   /* the starting workflow has no groups; group RMR steps with "Group with" */
   const rmrIds = () => $$('[data-ag-onb]').map(n => n.dataset.node);
   const typeOf = id => (N(id).dataset.steptype || 'Onboarding');   /* steps are only grouped with steps of the same type */
   const membersOf = g => rmrIds().filter(id => groupOf.get(id) === g);
@@ -626,6 +626,7 @@
       '<div class="rmx-menu rmx-menu--list ag-tpl__menu" role="menu" data-ag-tpl-menu hidden><div class="ag-tpl__head rmx-type-label-s-regular">Message templates</div>' +
       TPLS.map((t, i) => '<button type="button" role="menuitem" data-tpl="' + i + '">' + esc(t[0]) + '</button>').join('') + '</div></div></div>' +
       '<div class="rmx-field__box ag-textarea ag-textarea--lg"><textarea data-k="note-msg" aria-label="Message" placeholder="Write the message to send">' + esc(noteMsg.get(node) != null ? noteMsg.get(node) : TPLS[0][1]) + '</textarea></div></div></div></div>' +
+      (edges.some(e => e.a === node.dataset.node && isBack(e)) ? '<div class="ag-sec"><div class="ag-sec__body"><div class="rmx-field" data-rmx-component="Input Field"><span class="rmx-field__label">Repeat up to (times)</span><div class="rmx-field__box"><input type="number" min="1" data-k="note-max" value="' + esc(node.dataset.max || '') + '" placeholder="No limit" aria-label="Repeat up to"></div><span class="ag-after__hint rmx-type-label-s-regular">Each repeat waits, then checks again. After the last one the workflow stops.</span></div></div></div>' : '') +
       '<div class="ag-sec" data-ag-connsec></div>';
     renderConns(node, $('[data-ag-connsec]', paneNote));
   }
@@ -652,7 +653,7 @@
   const TPLS = [['Onboarding completed', '[Prospect] has completed all onboarding steps for [Unit]'], ['Onboarding needs attention', '[Prospect] still has onboarding steps outstanding for [Unit]. Please follow up.'], ['Onboarding overdue', 'Onboarding for [Prospect] in [Unit] is overdue.'], ['Documents received', '[Prospect] has uploaded the requested documents for [Unit].']];
   const noteMsg = new Map();
   const closeTpl = () => { const m = $('[data-ag-tpl-menu]', paneNote); if (m) { m.hidden = true; $('[data-ag-tpl-btn]', paneNote).setAttribute('aria-expanded', 'false'); } };
-  paneNote.addEventListener('input', e => { if (e.target.dataset.k === 'note-msg' && curNote) noteMsg.set(curNote, e.target.value); });
+  paneNote.addEventListener('input', e => { if (e.target.dataset.k === 'note-msg' && curNote) noteMsg.set(curNote, e.target.value); if (e.target.dataset.k === 'note-max' && curNote) { curNote.dataset.max = e.target.value; draw(); } });
   paneNote.addEventListener('click', e => {
     const b = e.target.closest('[data-ag-tpl-btn]');
     if (b) { e.stopPropagation(); const m = $('[data-ag-tpl-menu]', paneNote), open = !m.hidden; m.hidden = open; b.setAttribute('aria-expanded', String(!open)); return; }
@@ -663,7 +664,7 @@
   /* ---- condition: the tests that decide whether the branch runs ---- */
   const CFIELDS = ['Onboarding Status', 'Prospect has a pet', 'Prospect has a vehicle', 'Unit requires move-in coordination', 'Unit', 'Record status', 'Lease type', 'Property'];
   const COPS = ['is equal to', 'is not equal to'], CMATCH = { any: 'Any condition is true', all: 'All conditions are true' };
-  const INIT = { c1: [['Onboarding Status', 'is equal to', 'Complete']] };
+  const INIT = { c1: [['Onboarding Status', 'is equal to', 'Complete']], cp: [['Prospect has a pet', 'is equal to', 'Yes']], cv: [['Prospect has a vehicle', 'is equal to', 'Yes']] };
   const condState = new Map(); let curCond = null;
   function condOf(node) {
     if (!condState.has(node)) {
@@ -685,6 +686,7 @@
   const afterText = c => { const n = +c.after.n; return n > 0 ? n + ' ' + (n === 1 ? c.after.unit.replace(/s$/, '') : c.after.unit) : ''; };
   const condLabel = c => {
     const t = c.tests, a = afterText(c);
+    if (t.length === 1 && /^Prospect has a /.test(t[0].field) && t[0].op === 'is equal to' && t[0].val === 'Yes') return 'Does prospect have a ' + t[0].field.slice(15) + (a ? ', checked after ' + a : '');
     if (t.length === 1 && t[0].field === 'Onboarding Status' && t[0].op === 'is equal to' && t[0].val === 'Complete') return 'Is Onboarding complete' + (a ? ' within ' + a : '');
     return 'If ' + t.map(phrase).join(c.match === 'any' ? ' OR ' : ' AND ') + (a ? ', checked after ' + a : '');
   };

@@ -61,3 +61,16 @@ Source: Figma "RMR New Feature – Onboarding Workflow", node `6941:27114`.
 | Unchecked checkbox tick | `assets/agents.css` | The foundation `rmx.css` draws the tick on unchecked boxes; hidden here until checked (the form-designer prototype patches this the same way). Worth raising with Emma. |
 | Workflow badge weight | Agent head | The design uses Roboto Medium 12/20; Foundations has no such style, so the badge uses Label/S/SemiBold with a 20px line-height. |
 | Tag corner radius 3px and 12.6px tracking | Step tags | Taken from the design (Web/Label/S/Medium); there is no 3px radius token. |
+
+## Second flow: Prospect Onboarding with conditions
+
+`screens/prospect-onboarding-conditionals.html`, reached from the **Out of the box / With conditions** links beside Settings (both screens). The Out of the box flow is unchanged.
+
+- Connections (my design; Figma 8246-21125 shows the pieces, not the wiring): Trigger "When a Lease is signed" → General Onboarding (group A) → **Does prospect have a pet** → YES: Pet Onboarding RMR (Pet Addendum form, grouped with General Onboarding) / NO: straight on → **Does prospect have a vehicle** → YES: Vehicle Onboarding RMR (Car Registration form, group A) / NO: straight on → **Wait 7 days** → "Send an onboarding reminder to prospect". Each RMR merges back so every prospect passes both checks.
+- The separate trigger "When onboarding is completed" → "Notify the PM that onboarding was completed" sits in the left lane.
+- Figma's Pet Onboarding form is labelled "Car Registration" (looks like a copy error), so Pet uses Pet Addendum. Figma's 48-hour condition and NO path were replaced by the Wait and the trigger, as asked.
+- Technical: a screen can set `data-edges` and `data-groups` on `[data-ag-flow]`; the default edges are the Out of the box ones. Condition text "Prospect has a pet/vehicle = Yes" reads "Does prospect have a pet/vehicle". Connector lines between side-by-side nodes now meet the middle of the shorter node.
+
+## Completion check after the Wait (both flows)
+
+Wait 7 days now feeds a Condition, **Is onboarding complete** (Onboarding Status is equal to Complete). NO goes to "Send an onboarding reminder to prospect" and the flow ends there (no repeat loop). YES ends the flow (no node; the Notify PM comes from the separate "When onboarding is completed" trigger). A reminder can still be given a loop-back from its Connections list, which brings back the **Repeat up to (times)** field.

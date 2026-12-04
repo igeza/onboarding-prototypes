@@ -452,3 +452,10 @@ body.ag-resizing { cursor: col-resize; user-select: none; }
 .ag-plus .rmx-icon { width: 14px; height: 14px; }
 .ag-plusmenu { position: absolute; z-index: 5; transform: translateX(-50%); min-width: 240px; }
 .ag-plusmenu[hidden] { display: none; }
+
+/* Flow switcher beside Settings */
+.ag-flows { display: flex; align-items: center; gap: var(--spacing-md); margin-left: auto; }
+.ag-flows a { color: var(--text-link); text-decoration: none; }
+.ag-flows a[aria-current="page"] { color: var(--text-secondary); font-weight: 600; pointer-events: none; }
+
+.ag-edgelabel { white-space: nowrap; }
