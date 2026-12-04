@@ -15,10 +15,9 @@
     const A = box(N(a)), B = box(N(b)), y1 = A.b, y2 = B.t, d = y2 - y1;
     /* side by side (the "No" branch): one horizontal line across */
     const vlo = Math.max(A.t, B.t) + 8, vhi = Math.min(A.b, B.b) - 8;
-    if (vlo <= vhi && (B.l >= A.r || A.l >= B.r)) { const y = Math.min(vhi, Math.max(vlo, A.t + 34)), x1 = B.l >= A.r ? A.r : A.l, x2 = B.l >= A.r ? B.l : B.r; return { d: 'M' + x1 + ' ' + y + 'H' + x2, mx: (x1 + x2) / 2, my: y }; }
+    if (vlo <= vhi && (B.l >= A.r || A.l >= B.r)) { const y = Math.min(vhi, Math.max(vlo, B.cy)), x1 = B.l >= A.r ? A.r : A.l, x2 = B.l >= A.r ? B.l : B.r; return { d: 'M' + x1 + ' ' + y + 'H' + x2, mx: (x1 + x2) / 2, my: y }; }
     /* straight where possible: if the two nodes overlap horizontally, run one vertical line through the overlap */
-    const lo = Math.max(A.l, B.l) + 8, hi = Math.min(A.r, B.r) - 8;
-    if (lo <= hi) { const x = Math.min(hi, Math.max(lo, A.cx)); return { d: 'M' + x + ' ' + y1 + 'V' + y2, mx: x, my: (y1 + y2) / 2 }; }
+    if (Math.abs(A.cx - B.cx) <= 6) { const x = (A.cx + B.cx) / 2; return { d: 'M' + x + ' ' + y1 + 'V' + y2, mx: x, my: (y1 + y2) / 2 }; }
     /* otherwise: down, across, down (two bends with rounded corners). Lines merging into one node bend just above it, so they join together. */
     const x1 = A.cx, x2 = B.cx, sx = x2 > x1 ? 1 : -1;
     const merging = edges.filter(e => e.b === b && !e.loop && !isBack(e) && !e.hidden).length > 1;
@@ -27,7 +26,7 @@
     return { mx: (x1 + x2) / 2, my: ym, d: 'M' + x1 + ' ' + y1 + 'V' + (ym - r) + 'Q' + x1 + ' ' + ym + ' ' + (x1 + sx * r) + ' ' + ym + 'H' + (x2 - sx * r) + 'Q' + x2 + ' ' + ym + ' ' + x2 + ' ' + (ym + r) + 'V' + y2 };
   }
   /* the workflow's connections: what the chart draws AND what the inspector lists */
-  const edges = [['t1', 'onb'], ['onb', 'c1'], ['c1', 'n', '', 'yes'], ['c1', 'r1', '', 'no'], ['r1', 'c1', 'back']]
+  const edges = [['t1', 'onb'], ['onb', 't2'], ['onb', 'w1'], ['t2', 'n'], ['w1', 'r1']]
     .map(e => ({ a: e[0], b: e[1], loop: e[2] === 'loop', hidden: e[2] === 'hidden', back: e[2] === 'back', label: e[3] || '' }));   /* hidden: a real connection that is listed but not drawn; label: Yes / No out of a condition */
   /* a connection is a loop-back when its target already leads to its source (Remind prospect -> the condition that sent it) */
   function isBack(e) {
@@ -58,8 +57,32 @@
       return '<path d="M' + O.l + ' ' + y0 + 'H' + (13 + r) + 'Q13 ' + y0 + ' 13 ' + (y0 + r) + 'V' + (T.cy - r) + 'Q13 ' + T.cy + ' ' + (13 + r) + ' ' + T.cy + 'H' + T.l + '"/>';
     }).join('');
     svg.innerHTML = d; labels.innerHTML = lab;
-    sizeWrap(); updateBar();
+    sizeWrap(); updateBar(); placePlus();
   }
+
+  /* ---- the round add on the selected node: connect it to another node in the flow ---- */
+  const plus = document.createElement('button'); plus.type = 'button'; plus.className = 'ag-plus'; plus.setAttribute('aria-label', 'Connect to another step'); plus.setAttribute('aria-haspopup', 'menu'); plus.hidden = true;
+  plus.innerHTML = '<svg class="rmx-icon"><use href="#add"></use></svg>';
+  const plusMenu = document.createElement('div'); plusMenu.className = 'rmx-menu rmx-menu--list ag-plusmenu'; plusMenu.setAttribute('role', 'menu'); plusMenu.hidden = true;
+  labels.after(plus); plus.after(plusMenu);
+  function placePlus() {
+    const sel = $('.ag-node.is-selected[data-node]');
+    plusMenu.hidden = true; plus.hidden = !sel || sel.classList.contains('ag-node--notify'); if (plus.hidden) return;   /* Notify ends a path, so nothing hangs off it */
+    const B = box(sel); plus.style.left = B.cx + 'px'; plus.style.top = B.b + 'px'; plus.dataset.for = sel.dataset.node; plus.setAttribute('aria-expanded', 'false');
+  }
+  plus.addEventListener('click', e => {
+    e.stopPropagation(); if (!plusMenu.hidden) { plusMenu.hidden = true; plus.setAttribute('aria-expanded', 'false'); return; }
+    const id = plus.dataset.for, linked = new Set(edges.filter(f => f.a === id).map(f => f.b)); linked.add(id);
+    const opts = $$('.ag-node[data-node]').map(n => n.dataset.node).filter(i => !linked.has(i));
+    plusMenu.innerHTML = '<div class="ag-tpl__head rmx-type-label-s-regular">Connect to</div>' + (opts.length ? opts.map(o => '<button type="button" role="menuitem" data-to="' + o + '">' + esc(nodeName(o)) + '</button>').join('') : '<div class="ag-tpl__head rmx-type-label-s-regular">Nothing left to connect to</div>');
+    plusMenu.style.left = plus.style.left; plusMenu.style.top = (parseFloat(plus.style.top) + 14) + 'px'; plusMenu.hidden = false; plus.setAttribute('aria-expanded', 'true');
+  });
+  plusMenu.addEventListener('click', e => {
+    e.stopPropagation(); const b = e.target.closest('[data-to]'); if (!b) return;
+    const id = plus.dataset.for; edges.push({ a: id, b: b.dataset.to, loop: false, hidden: false, label: '' }); plusMenu.hidden = true;
+    draw(); N(id).click();   /* selecting it again refreshes its Connections list */
+  });
+  document.addEventListener('click', e => { if (!e.target.closest('.ag-plus, .ag-plusmenu')) plusMenu.hidden = true; setTimeout(placePlus, 0); });
   /* the stage is scaled with a transform, so a wrapper carries its scaled size and the canvas scrolls (and shrinks) with the zoom */
   const canvas = $('.ag-canvas'), wrap = document.createElement('div');
   wrap.className = 'ag-zoomwrap'; stage.parentNode.insertBefore(wrap, stage); wrap.appendChild(stage);
@@ -94,8 +117,9 @@
 
   /* ---- select / collapse Onboarding nodes; select a step ---- */
   const paneOnb = $('[data-ag-pane="onboarding"]'), paneStep = $('[data-ag-pane="step"]'), paneTrig = $('[data-ag-pane="trigger"]'), paneCond = $('[data-ag-pane="condition"]'), paneNote = $('[data-ag-pane="notify"]');
+  const paneWait = document.createElement('div'); paneWait.className = 'ag-pane'; paneWait.dataset.agPane = 'wait'; paneWait.hidden = true; paneNote.after(paneWait);
   let curOnb = N('onb');
-  function showPane(which) { paneOnb.hidden = which !== 'onboarding'; paneStep.hidden = which !== 'step'; paneTrig.hidden = which !== 'trigger'; paneCond.hidden = which !== 'condition'; paneNote.hidden = which !== 'notify'; $('.ag-work').classList.toggle('is-noinsp', which === 'none'); updateBar(); }
+  function showPane(which) { placePlus(); paneOnb.hidden = which !== 'onboarding'; paneStep.hidden = which !== 'step'; paneTrig.hidden = which !== 'trigger'; paneCond.hidden = which !== 'condition'; paneNote.hidden = which !== 'notify'; paneWait.hidden = which !== 'wait'; $('.ag-work').classList.toggle('is-noinsp', which === 'none'); updateBar(); }
   function clearSel() { $$('.ag-step, .ag-node').forEach(x => x.classList.remove('is-selected')); }
   function selectOnb(n, stepEl) {
     curOnb = n; if (!stepEl) renderOnbPane(n);
@@ -115,6 +139,7 @@
     if (n.classList.contains('ag-node--trigger')) { n.classList.add('is-selected'); renderTrigger(n); showPane('trigger'); }
     else if (n.classList.contains('ag-node--condition')) { n.classList.add('is-selected'); renderCondition(n); showPane('condition'); }
     else if (n.classList.contains('ag-node--notify')) { n.classList.add('is-selected'); renderNotify(n); showPane('notify'); }
+    else if (n.classList.contains('ag-node--wait')) { n.classList.add('is-selected'); renderWait(n); showPane('wait'); }
     else { n.classList.add('is-selected'); showPane('none'); }
   });
   $('.ag-canvas').addEventListener('click', () => { clearSel(); showPane('none'); });
@@ -196,7 +221,9 @@
   const LIBNODES = {
     Trigger: { cls: 'trigger', icon: 'schedule', tag: 'Trigger', text: 'When onboarding is started' },
     Condition: { cls: 'condition', icon: 'call-split', tag: 'Conditions', text: 'If record status is Active' },
-    Action: { cls: 'notify', icon: 'bolt', tag: 'Action', text: 'Notify the PM that onboarding was completed' },
+    Action: { cls: 'notify ag-node--action', tagcls: 'action', icon: 'bolt', tag: 'Action', text: 'Notify the PM that onboarding was completed' },
+    Notify: { cls: 'notify', icon: 'campaign-outline', tag: 'Notify', text: 'Notify the PM that onboarding was completed' },
+    Wait: { cls: 'wait', icon: 'pause-circle', tag: 'Wait', text: 'Wait 7 days' },
     RMR: { cls: 'onboarding', icon: 'onboarding-mark', tag: 'RMR', text: 'New Onboarding' }
   };
   function insertAfterNode(S, N) {
@@ -217,7 +244,8 @@
     const d = LIBNODES[type]; if (!d) return;
     const id = 'x' + (++nodeSeq), el = document.createElement('div');
     el.className = 'ag-node ag-node--' + d.cls; el.dataset.node = id;
-    const tagrow = '<div class="ag-node__tagrow">' + ic(d.icon, '') + '<span class="ag-tag ag-tag--' + d.cls + ' rmx-type-label-s-medium">' + d.tag + '</span>' + (d.cls === 'onboarding' ? '<button type="button" class="ag-chev" aria-label="Collapse or expand" data-ag-chev>' + ic('keyboard-arrow-down') + '</button>' : '') + '</div>';
+    if (d.cls === 'wait') { el.dataset.waitN = '7'; el.dataset.waitUnit = 'days'; }
+    const tagrow = '<div class="ag-node__tagrow">' + ic(d.icon, '') + '<span class="ag-tag ag-tag--' + (d.tagcls || d.cls) + ' rmx-type-label-s-medium">' + d.tag + '</span>' + (d.cls === 'onboarding' ? '<button type="button" class="ag-chev" aria-label="Collapse or expand" data-ag-chev>' + ic('keyboard-arrow-down') + '</button>' : '') + '</div>';
     if (d.cls === 'onboarding') {
       el.setAttribute('data-ag-onb', '');
       el.innerHTML = tagrow + '<div class="ag-node__titles"><span class="ag-node__text rmx-type-paragraph-s-semibold">' + d.text + '</span><span class="ag-node__sub rmx-type-label-s-regular">Sent to rmResident Portal</span></div><div class="ag-node__steps"></div>';
@@ -225,10 +253,10 @@
     /* with something selected, the new step goes in line directly after it, taking over its outgoing connections; with nothing selected it waits at the bottom */
     const sStep = $('.ag-step.is-selected'), sel = (sStep && sStep.closest('.ag-node')) || $('.ag-node.is-selected');
     /* with nothing selected it goes to the end of the main line, in line with the bottom steps */
-    const lastRow = $$('.ag-row--t1, .ag-row--onb, .ag-row--cond, .ag-row--notify, .ag-row--ins').pop(), last = lastRow && $('.ag-node', lastRow);
+    const lastRow = $$('.ag-row--t1, .ag-row--onb, .ag-row--cond, .ag-row--branch, .ag-row--notify, .ag-row--ins').pop(), last = lastRow && $('.ag-node', lastRow);
     if (sel) insertAfterNode(sel, el); else if (last) insertAfterNode(last, el); else $('[data-ag-extra]').appendChild(el);
     if (d.cls === 'condition') $('.ag-node__text', el).textContent = condLabel(condOf(el));
-    if (d.cls === 'notify') $('.ag-node__text', el).textContent = notifyLabel(notifySet(el), peopleOf(el));
+    if (d.cls.indexOf('notify') === 0) $('.ag-node__text', el).textContent = notifyLabel(notifySet(el), peopleOf(el));
     if (d.cls === 'onboarding') autoGroup(el);
     refreshGroupUI(); draw();
     el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
@@ -553,17 +581,41 @@
     }
   });
   document.addEventListener('click', e => { if (!e.target.closest('[data-ag-dd]')) $$('[data-ag-menu]', paneTrig).forEach(m => { if (!m.closest('[data-ag-connsec]')) { m.hidden = true; m.closest('[data-ag-dd]').dataset.open = 'false'; } }); });
+
+  /* ---- wait: pause the workflow for a while before the next step ---- */
+  const WUNITS = ['minutes', 'hours', 'days'];
+  const waitText = node => { const n = +node.dataset.waitN, u = node.dataset.waitUnit || 'days'; return n > 0 ? 'Wait ' + n + ' ' + (n === 1 ? u.replace(/s$/, '') : u) : 'Wait'; };
+  let curWait = null;
+  function renderWait(node) {
+    curWait = node;
+    paneWait.innerHTML = headHtml('pause-circle', 'wait', 'Wait', $('.ag-node__text', node).textContent.trim(), delAttr(node)) +
+      '<div class="ag-sec"><div class="ag-sec__head rmx-type-paragraph-s-semibold">Settings</div><div class="ag-sec__body">' +
+      '<div class="ag-when"><span class="rmx-type-paragraph-s-semibold">Wait</span><div class="ag-after"><div class="rmx-field" data-rmx-component="Input Field"><div class="rmx-field__box"><input type="number" min="1" data-k="wait-n" value="' + esc(node.dataset.waitN || '') + '" aria-label="How long to wait"></div></div>' + dd('', node.dataset.waitUnit || 'days', WUNITS, 'wait-unit') + '</div></div>' +
+      '</div></div><div class="ag-sec" data-ag-connsec></div>';
+    renderConns(node, $('[data-ag-connsec]', paneWait));
+  }
+  const syncWait = () => { const t = waitText(curWait); $('.ag-node__text', curWait).textContent = t; const h = $('.ag-insp__title', paneWait); if (h) h.textContent = t; draw(); };
+  paneWait.addEventListener('input', e => { if (e.target.dataset.k === 'wait-n' && curWait) { curWait.dataset.waitN = e.target.value; syncWait(); } });
+  paneWait.addEventListener('click', e => {
+    if (!curWait || e.target.closest('[data-ag-connsec]')) return;
+    const closeAll = () => $$('[data-ag-menu]', paneWait).forEach(m => { if (!m.closest('[data-ag-connsec]')) { m.hidden = true; m.closest('[data-ag-dd]').dataset.open = 'false'; } });
+    const t = e.target.closest('[data-ag-trigger]');
+    if (t) { e.stopPropagation(); const d = t.closest('[data-ag-dd]'), m = $('[data-ag-menu]', d), open = !m.hidden; closeAll(); m.hidden = open; d.dataset.open = String(!open); return; }
+    const o = e.target.closest('[data-ag-menu] [data-value]');
+    if (o) { const d = o.closest('[data-ag-dd]'), v = o.dataset.value; closeAll(); $('[data-ag-value]', d).textContent = v; $$('[data-value]', d).forEach(x => x.removeAttribute('aria-selected')); o.setAttribute('aria-selected', 'true'); curWait.dataset.waitUnit = v; syncWait(); }
+  });
+  document.addEventListener('click', e => { if (!e.target.closest('[data-ag-dd]')) $$('[data-ag-menu]', paneWait).forEach(m => { if (!m.closest('[data-ag-connsec]')) { m.hidden = true; m.closest('[data-ag-dd]').dataset.open = 'false'; } }); });
   /* ---- notify: who gets told ---- */
-  const WHO = [['Property Manager', 'PM'], ['Leasing Agent', 'the leasing agent'], ['Prospect', 'the prospect'], ['Maintenance Team', 'the maintenance team'], ['Accounting', 'accounting']];
+  const WHO = [['Property Manager', 'the PM'], ['Leasing Agent', 'the leasing agent'], ['Prospect', 'the prospect'], ['Maintenance Team', 'the maintenance team'], ['Accounting', 'accounting']];
   const noteState = new Map(); let curNote = null;
-  const notifySet = node => { if (!noteState.has(node)) noteState.set(node, new Set(['Property Manager'])); return noteState.get(node); };
+  const notifySet = node => { if (!noteState.has(node)) noteState.set(node, new Set([node.dataset.who || 'Property Manager'])); return noteState.get(node); };
   const PEOPLE = [['Maria Santos', 'Leasing Manager'], ['Daniel Okafor', 'Property Manager'], ['Priya Patel', 'Accounting'], ['Tom Reyes', 'Maintenance Lead'], ['Jordan Lee', 'Regional Manager'], ['Aisha Khan', 'Compliance']];
   const notePeople = new Map();
   const peopleOf = node => { if (!notePeople.has(node)) notePeople.set(node, []); return notePeople.get(node); };
   function notifyLabel(set, people) {
     const names = WHO.filter(w => set.has(w[0])).map(w => w[1]).concat(people || []);
     const who = names.length === 0 ? 'no one' : names.length === 1 ? names[0] : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1];
-    return 'Notify ' + who + ' that Onboarding is completed';
+    return 'Notify ' + who + ' that onboarding was completed';
   }
   function renderNotify(node) {
     curNote = node; const set = notifySet(node);
@@ -597,7 +649,7 @@
   document.addEventListener('click', e => { if (!e.target.closest('[data-ag-dd]')) $$('[data-ag-menu]', paneNote).forEach(m => { if (!m.closest('[data-ag-connsec]')) { m.hidden = true; m.closest('[data-ag-dd]').dataset.open = 'false'; } }); });
 
   /* message templates: picking one fills the message field */
-  const TPLS = [['Onboarding completed', '[Prospect] has completed all onboarding steps for [Unit].'], ['Onboarding needs attention', '[Prospect] still has onboarding steps outstanding for [Unit]. Please follow up.'], ['Onboarding overdue', 'Onboarding for [Prospect] in [Unit] is overdue.'], ['Documents received', '[Prospect] has uploaded the requested documents for [Unit].']];
+  const TPLS = [['Onboarding completed', '[Prospect] has completed all onboarding steps for [Unit]'], ['Onboarding needs attention', '[Prospect] still has onboarding steps outstanding for [Unit]. Please follow up.'], ['Onboarding overdue', 'Onboarding for [Prospect] in [Unit] is overdue.'], ['Documents received', '[Prospect] has uploaded the requested documents for [Unit].']];
   const noteMsg = new Map();
   const closeTpl = () => { const m = $('[data-ag-tpl-menu]', paneNote); if (m) { m.hidden = true; $('[data-ag-tpl-btn]', paneNote).setAttribute('aria-expanded', 'false'); } };
   paneNote.addEventListener('input', e => { if (e.target.dataset.k === 'note-msg' && curNote) noteMsg.set(curNote, e.target.value); });
@@ -735,7 +787,7 @@
     clearSel(); showPane('none'); refreshGroupUI(); draw();
   }
   /* give every step, condition and notification its settings up front, so merely selecting one is not a change */
-  $$('.ag-step').forEach(stateOf); $$('.ag-node--condition').forEach(condOf); $$('.ag-node--notify').forEach(n => { notifySet(n); peopleOf(n); });
+  $$('.ag-step').forEach(stateOf); $$('.ag-node--condition').forEach(condOf); $$('.ag-node--notify').forEach(n => { notifySet(n); peopleOf(n); if (n.dataset.msg != null) noteMsg.set(n, n.dataset.msg); });
   const hist = [snapshot()], initial = hist[0]; let hi = 0, busy = false;
   const undoBtn = $('[data-ag-undo]'), cancelBtn = $('[data-ag-cancel]'), saveBtn = $('[data-ag-save]'); let saved = initial;   /* Save marks the workflow as saved; Cancel goes back to it */
   function syncHist() {

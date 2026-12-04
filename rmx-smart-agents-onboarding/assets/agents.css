@@ -6,7 +6,8 @@
   --ag-trigger: #3f7e1f;  --ag-trigger-bg: #f2f8ed;  --ag-trigger-line: #cbe3b8;
   --ag-onboarding: var(--icon-quaternary); --ag-onboarding-bg: #ebf3fa; --ag-onboarding-line: #adceeb;  --ag-rmr-bg: #dee4e9; --ag-rmr-line: #bbc8d2;
   --ag-condition: #6b28cc; --ag-condition-bg: #f4f0fb; --ag-condition-line: #d2c2ef;
-  --ag-notify: #008dd5;   --ag-notify-bg: #eaf5fc;   --ag-notify-line: #cedbe7;   /* the Action node (blue) */
+  --ag-notify: #f58220;   --ag-notify-bg: #fdf3ea;   --ag-notify-line: #f6cfa8;   /* the Notify node (orange) */
+  --ag-wait-bg: #daeae8;  --ag-wait-line: #9fc9c6;
   --ag-action: #008dd5;   --ag-assign: #a85e0e;      --ag-wait: #0f766e;
   --ag-workflow-bg: #ede2ff;
   --ag-dot: 39.3px;      /* grid spacing at 100%; scaled with the zoom */
@@ -81,11 +82,12 @@
 .ag-wires path { fill: none; stroke: var(--icon-primary); stroke-width: 1.5; stroke-dasharray: 5 4; }
 .ag-flow { position: relative; display: flex; flex-direction: column; }
 .ag-row { display: flex; align-items: flex-start; }
-.ag-row--t1 { padding-left: 563px; }
+.ag-row--t1 { padding-left: 556px; }
 .ag-row--onb { padding-left: 475px; margin-top: 45px; }
 .ag-row--cond { position: relative; padding-left: 557px; margin-top: 52px; }
 .ag-row--t2 { padding-left: 557px; margin-top: 115px; }
-.ag-row--notify { padding-left: 557px; margin-top: 52px; }
+.ag-row--notify { padding-left: 319px; margin-top: 64px; }
+.ag-row--branch { position: relative; padding-left: 319px; margin-top: 115px; }
 .ag-col { display: flex; flex-direction: column; width: 376px; flex: none; }
 .ag-col__cond { margin-bottom: 44px; }
 /* Column offsets and gaps are the Figma frame's measured positions. */
@@ -427,3 +429,26 @@ body.ag-resizing { cursor: col-resize; user-select: none; }
 .ag-then { display: grid; grid-template-columns: 40px minmax(0, 1fr); align-items: center; gap: var(--spacing-xs); }
 .ag-then__chip { position: static; transform: none; text-align: center; }
 .ag-after__hint { margin: var(--spacing-xs) 0 0; color: var(--text-disabled); }
+
+/* Action stays blue; Wait is teal (Out of the box frame) */
+.ag-node--action { background: #eaf5fc; border-color: #cedbe7; }
+.ag-node--action.is-selected { border-color: var(--ag-action); }
+.ag-node--action .ag-node__tagrow > svg { color: var(--ag-action); }
+.ag-tag--action { background: var(--ag-action); }
+.ag-node--wait { background: var(--ag-wait-bg); border-color: var(--ag-wait-line); width: 214px; cursor: pointer; }
+.ag-node--wait.is-selected { border-color: var(--ag-wait); }
+.ag-node--wait .ag-node__tagrow > svg { color: var(--ag-wait); }
+.ag-tag--wait { background: var(--ag-wait); }
+.ag-insp__ico--wait { color: var(--ag-wait); }
+.ag-insp__head--wait { --tone: var(--ag-wait); --tone-bg: var(--ag-wait-bg); --tone-line: var(--ag-wait-line); }
+.ag-insp__head--note { --tone: var(--ag-action); --tone-bg: #eaf5fc; --tone-line: #cedbe7; }
+.ag-insp__ico--note { color: var(--ag-action); }
+.ag-when { display: flex; align-items: center; gap: var(--spacing-xs); }
+.ag-when .ag-after { flex: 1; }
+
+/* The round add under the selected node */
+.ag-plus { position: absolute; z-index: 4; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 50%; transform: translate(-50%, -50%); display: grid; place-items: center; background: var(--background-brand-primary); color: var(--text-inverse); cursor: pointer; }
+.ag-plus[hidden] { display: none; }
+.ag-plus .rmx-icon { width: 14px; height: 14px; }
+.ag-plusmenu { position: absolute; z-index: 5; transform: translateX(-50%); min-width: 240px; }
+.ag-plusmenu[hidden] { display: none; }
