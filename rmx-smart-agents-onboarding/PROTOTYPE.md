@@ -74,3 +74,5 @@ Source: Figma "RMR New Feature – Onboarding Workflow", node `6941:27114`.
 ## Completion check after the Wait (both flows)
 
 Wait 7 days now feeds a Condition, **Is onboarding complete** (Onboarding Status is equal to Complete). NO goes to "Send an onboarding reminder to prospect" and the flow ends there (no repeat loop). YES ends the flow (no node; the Notify PM comes from the separate "When onboarding is completed" trigger). A reminder can still be given a loop-back from its Connections list, which brings back the **Repeat up to (times)** field.
+
+In the With conditions flow, General Onboarding now also feeds the trigger "When onboarding is completed" (same wiring as the Out of the box flow), so that trigger is no longer floating. It still has no condition of its own; delete the line in the step's Connections list if you want it standalone again.
