@@ -459,3 +459,44 @@ body.ag-resizing { cursor: col-resize; user-select: none; }
 .ag-flows a[aria-current="page"] { color: var(--text-secondary); font-weight: 600; pointer-events: none; }
 
 .ag-edgelabel { white-space: nowrap; }
+
+/* Wait until: two labelled exits, inline errors */
+.ag-edgelabel--exit { text-transform: none; }
+.ag-node--waituntil { width: 232px; }
+.ag-node__err, .ag-fielderr { color: var(--text-error); }
+.ag-node__err { display: block; margin-top: var(--spacing-xs); }
+.ag-node--waituntil.has-error { border-color: var(--text-error); }
+
+.ag-edgelabel--exit { display: inline-flex; align-items: center; gap: 3px; }
+.ag-edgelabel--exit svg { width: 14px; height: 14px; flex: none; }
+.ag-then:has(.ag-edgelabel--exit) { grid-template-columns: 40px minmax(0, 1fr); }
+.ag-then__chip.ag-edgelabel--exit { justify-content: center; }
+
+/* Wait until panel: grouped fields, one label style, tight condition box */
+.ag-sec--wu .ag-fieldgrp { display: flex; flex-direction: column; gap: var(--spacing-xs); }
+.ag-sec--wu .ag-test { gap: var(--spacing-xxs); position: relative; }
+.ag-sec--wu .ag-test__row { gap: var(--spacing-xxs); }
+.ag-addtest { align-self: flex-start; }
+.ag-test__x { position: absolute; top: -10px; right: -10px; width: 20px; height: 20px; display: grid; place-items: center; padding: 0; border: 1px solid var(--border-primary); border-radius: 50%; background: var(--surface-primary, #fff); color: var(--text-secondary, inherit); cursor: pointer; }
+.ag-test__x svg { width: 12px; height: 12px; }
+.ag-conn__kind:is(:lang(x-none), [data-wide]) { width: 88px; }
+
+.ag-andor__btn { padding: var(--spacing-xxs) var(--spacing-md); min-height: 28px; }
+.ag-sec--wu .ag-andor { margin: var(--spacing-xxs) 0; }
+.ag-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.ag-then:has(.ag-edgelabel--exit) { grid-template-columns: 36px minmax(0, 1fr); }
+.ag-then__chip.ag-edgelabel--exit { width: 36px; height: 36px; padding: 0; border-radius: var(--radius-sm); }
+.ag-then__chip.ag-edgelabel--exit svg { width: 20px; height: 20px; }
+
+.ag-then__chip[data-tip] { position: relative; overflow: visible; }
+.ag-then__chip[data-tip]::after { content: attr(data-tip); position: absolute; left: 0; bottom: calc(100% + 4px); z-index: 20; padding: var(--spacing-xxs) var(--spacing-xs); border-radius: var(--radius-sm); background: var(--text-primary, #13314c); color: #fff; font-size: 12px; line-height: 16px; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity .1s; }
+.ag-then__chip[data-tip]:hover::after { opacity: 1; }
+.ag-then__chip[data-exit="met"] svg { width: 24px; height: 24px; }   /* the check is drawn smaller in its box than the clock; this evens their visual size */
+/* exit chips in the Then rows match the Yes / No chips: same width and height */
+.ag-then:has(.ag-edgelabel--exit) { grid-template-columns: 40px minmax(0, 1fr); }
+.ag-then__chip.ag-edgelabel--exit { width: auto; height: 20px; padding: 0 var(--spacing-xs); border-radius: 3px; }
+.ag-then__chip.ag-edgelabel--exit svg { width: 14px; height: 14px; }
+.ag-then__chip[data-exit="met"] svg { width: 16px; height: 16px; }
+
+.ag-node__sub { display: block; margin-top: 2px; color: var(--text-disabled); }
+.ag-node__sub { margin-top: -5px; }   /* sits right under the question (the card has a 6px gap) */

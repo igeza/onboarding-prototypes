@@ -26,8 +26,14 @@
     return { mx: (x1 + x2) / 2, my: ym, d: 'M' + x1 + ' ' + y1 + 'V' + (ym - r) + 'Q' + x1 + ' ' + ym + ' ' + (x1 + sx * r) + ' ' + ym + 'H' + (x2 - sx * r) + 'Q' + x2 + ' ' + ym + ' ' + x2 + ' ' + (ym + r) + 'V' + y2 };
   }
   /* the workflow's connections: what the chart draws AND what the inspector lists */
-  const edges = (JSON.parse(($('[data-ag-flow]').dataset.edges) || 'null') || [['t1', 'onb'], ['onb', 't2'], ['onb', 'w1'], ['t2', 'n'], ['w1', 'c1'], ['c1', 'r1', '', 'no']])   /* a screen can set its own with data-edges on the flow */
+  const edges = (JSON.parse(($('[data-ag-flow]').dataset.edges) || 'null') || [['t1', 'onb'], ['onb', 'w1'], ['w1', 'n', '', 'met'], ['w1', 'r1', '', 'timeout']])   /* a screen can set its own with data-edges on the flow */
     .map(e => ({ a: e[0], b: e[1], loop: e[2] === 'loop', hidden: e[2] === 'hidden', back: e[2] === 'back', label: e[3] || '' }));   /* hidden: a real connection that is listed but not drawn; label: Yes / No out of a condition */
+  const EXITS = { met: 'Condition met', timeout: 'Timeout' };   /* the two exits of a Wait until */
+  const labTxt = (l, n) => {
+    return EXITS[l] || l.charAt(0).toUpperCase() + l.slice(1);
+  };
+  const chipIcon = (l, n) => labHtml(l, n).replace(/(<\/svg>)(.*)$/, '$1<span class="ag-sr">$2</span>');   /* panel chips: icon only, text kept for screen readers */
+  const labHtml = (l, n) => (EXITS[l] ? '<svg class="rmx-icon" aria-hidden="true"><use href="#' + (l === 'met' ? 'check' : 'hourglass') + '"></use></svg>' : '') + labTxt(l, n);   /* Done: a check mark; Timed out: a clock */
   /* a connection is a loop-back when its target already leads to its source (Remind prospect -> the condition that sent it) */
   function isBack(e) {
     if (e.loop || e.hidden) return false;
@@ -51,7 +57,7 @@
         lab += '<span class="ag-edgelabel rmx-type-label-s-regular" style="left:' + mx + 'px;top:' + yt + 'px">' + txt + '</span>';
         return '<path d="M' + x1 + ' ' + O.t + 'V' + (yt + r) + 'Q' + x1 + ' ' + yt + ' ' + (x1 - r) + ' ' + yt + 'H' + (x2 + r) + 'Q' + x2 + ' ' + yt + ' ' + x2 + ' ' + (yt + r) + 'V' + T.t + '"/>';
       }
-      if (!e.loop) { const L = link(e.a, e.b); if (e.label) lab += '<span class="ag-edgelabel rmx-type-label-s-regular" style="left:' + L.mx + 'px;top:' + L.my + 'px">' + e.label + '</span>'; return '<path d="' + L.d + '"/>'; }
+      if (!e.loop) { const L = link(e.a, e.b); if (e.label) lab += '<span class="ag-edgelabel' + (EXITS[e.label] ? ' ag-edgelabel--exit' : '') + ' rmx-type-label-s-regular" style="left:' + L.mx + 'px;top:' + L.my + 'px">' + labHtml(e.label, N(e.a)) + '</span>'; return '<path d="' + L.d + '"/>'; }
       const O = box(N(e.a)), T = box(N(e.b));   /* the dashed loop from the checklist round to the closing trigger */
       const y0 = O.t + Math.min(252, (O.b - O.t) / 2), r = 12;   /* out of the checklist, left, down, back in: two rounded bends */
       return '<path d="M' + O.l + ' ' + y0 + 'H' + (13 + r) + 'Q13 ' + y0 + ' 13 ' + (y0 + r) + 'V' + (T.cy - r) + 'Q13 ' + T.cy + ' ' + (13 + r) + ' ' + T.cy + 'H' + T.l + '"/>';
@@ -139,6 +145,7 @@
     if (n.classList.contains('ag-node--trigger')) { n.classList.add('is-selected'); renderTrigger(n); showPane('trigger'); }
     else if (n.classList.contains('ag-node--condition')) { n.classList.add('is-selected'); renderCondition(n); showPane('condition'); }
     else if (n.classList.contains('ag-node--notify')) { n.classList.add('is-selected'); renderNotify(n); showPane('notify'); }
+    else if (n.classList.contains('ag-node--waituntil')) { n.classList.add('is-selected'); renderCondition(n); showPane('condition'); }
     else if (n.classList.contains('ag-node--wait')) { n.classList.add('is-selected'); renderWait(n); showPane('wait'); }
     else { n.classList.add('is-selected'); showPane('none'); }
   });
@@ -222,9 +229,9 @@
     Trigger: { cls: 'trigger', icon: 'schedule', tag: 'Trigger', text: 'When onboarding is started' },
     Condition: { cls: 'condition', icon: 'call-split', tag: 'Conditions', text: 'If record status is Active' },
     Action: { cls: 'notify ag-node--action', tagcls: 'action', icon: 'bolt', tag: 'Action', text: 'Notify the PM that onboarding was completed' },
-    Notify: { cls: 'notify', icon: 'campaign-outline', tag: 'Notify', text: 'Notify the PM that onboarding was completed' },
+    Notify: { cls: 'notify', icon: 'campaign-outline', tag: 'Action', text: 'Notify the PM that onboarding was completed' },
     Wait: { cls: 'wait', icon: 'pause-circle', tag: 'Wait', text: 'Wait 7 days' },
-    RMR: { cls: 'onboarding', icon: 'onboarding-mark', tag: 'RMR', text: 'New Onboarding' }
+    RMR: { cls: 'onboarding', icon: 'onboarding-mark', tag: 'Action', text: 'New Onboarding' }
   };
   function insertAfterNode(S, N) {
     const sid = S.dataset.node, nid = N.dataset.node, cx = box(S).cx;
@@ -244,7 +251,7 @@
     const d = LIBNODES[type]; if (!d) return;
     const id = 'x' + (++nodeSeq), el = document.createElement('div');
     el.className = 'ag-node ag-node--' + d.cls; el.dataset.node = id;
-    if (d.cls === 'wait') { el.dataset.waitN = '7'; el.dataset.waitUnit = 'days'; }
+    if (d.cls.indexOf('wait') === 0) { el.dataset.waitN = '7'; el.dataset.waitUnit = 'days'; }
     const tagrow = '<div class="ag-node__tagrow">' + ic(d.icon, '') + '<span class="ag-tag ag-tag--' + (d.tagcls || d.cls) + ' rmx-type-label-s-medium">' + d.tag + '</span>' + (d.cls === 'onboarding' ? '<button type="button" class="ag-chev" aria-label="Collapse or expand" data-ag-chev>' + ic('keyboard-arrow-down') + '</button>' : '') + '</div>';
     if (d.cls === 'onboarding') {
       el.setAttribute('data-ag-onb', '');
@@ -255,12 +262,25 @@
     /* with nothing selected it goes to the end of the main line, in line with the bottom steps */
     const lastRow = $$('.ag-row--t1, .ag-row--onb, .ag-row--cond, .ag-row--branch, .ag-row--notify, .ag-row--ins').pop(), last = lastRow && $('.ag-node', lastRow);
     if (sel) insertAfterNode(sel, el); else if (last) insertAfterNode(last, el); else $('[data-ag-extra]').appendChild(el);
-    if (d.cls === 'condition') $('.ag-node__text', el).textContent = condLabel(condOf(el));
+    if (d.cls === 'condition') paintCond(el);
     if (d.cls.indexOf('notify') === 0) $('.ag-node__text', el).textContent = notifyLabel(notifySet(el), peopleOf(el));
     if (d.cls === 'onboarding') autoGroup(el);
     refreshGroupUI(); draw();
     el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     el.click();
+  }
+  /* RMR is an Action Type: choosing it turns the Action into an RMR step in the same place, with the same connections */
+  function convertToRmr(node) {
+    const d = LIBNODES.RMR, el = document.createElement('div');
+    el.className = 'ag-node ag-node--onboarding' + (node.classList.contains('ag-node--side') ? ' ag-node--side' : ''); el.dataset.node = node.dataset.node; el.setAttribute('data-ag-onb', ''); el.style.cssText = node.style.cssText;
+    el.innerHTML = '<div class="ag-node__tagrow">' + ic(d.icon, '') + '<span class="ag-tag ag-tag--onboarding rmx-type-label-s-medium">Action</span><button type="button" class="ag-chev" aria-label="Collapse or expand" data-ag-chev>' + ic('keyboard-arrow-down') + '</button></div><div class="ag-node__titles"><span class="ag-node__text rmx-type-paragraph-s-semibold">' + d.text + '</span><span class="ag-node__sub rmx-type-label-s-regular">Sent to rmResident Portal</span></div><div class="ag-node__steps"></div>';
+    node.replaceWith(el); autoGroup(el); refreshGroupUI(); draw(); el.click();
+  }
+  function convertToNotify(node) {
+    const id = node.dataset.node, g = groupOf.get(id); if (g) { groupOf.delete(id); if (membersOf(g).length < 2) membersOf(g).forEach(i => groupOf.delete(i)); }
+    const el = document.createElement('div'); el.className = 'ag-node ag-node--notify' + (node.classList.contains('ag-node--side') ? ' ag-node--side' : ''); el.dataset.node = id; el.style.cssText = node.style.cssText;
+    el.innerHTML = '<div class="ag-node__tagrow">' + ic('campaign-outline', '') + '<span class="ag-tag ag-tag--notify rmx-type-label-s-medium">Action</span></div><span class="ag-node__text rmx-type-paragraph-s-semibold"></span>';
+    node.replaceWith(el); $('.ag-node__text', el).textContent = notifyLabel(notifySet(el), peopleOf(el)); refreshGroupUI(); draw(); el.click();
   }
   document.addEventListener('click', e => { const b = e.target.closest('[data-lib-add]'); if (b) addNode(b.dataset.libAdd); });
   document.addEventListener('dragstart', e => { const b = e.target.closest && e.target.closest('[data-lib-add]'); if (b) { libDrag = b.dataset.libAdd; e.dataTransfer.setData('text/plain', 'lib:' + libDrag); e.dataTransfer.effectAllowed = 'copy'; } });
@@ -374,13 +394,13 @@
     connSec = connSec || $('[data-ag-connsec]', paneOnb);
     const id = node.dataset.node;
     const from = edges.filter(e => e.b === id).map(e => ({ e, kind: 'From', to: e.a }));
-    const out = edges.filter(e => e.a === id).map(e => ({ e, kind: isBack(e) ? 'Check again' : e.label ? e.label.charAt(0).toUpperCase() + e.label.slice(1) : isCond(e.b) ? 'If' : 'To', to: e.b }));
+    const out = edges.filter(e => e.a === id).map(e => ({ e, kind: isBack(e) ? 'Check again' : e.label ? (e.label === 'timeout' ? 'Timeout' : labTxt(e.label, N(e.a))) : isCond(e.b) ? 'If' : 'To', to: e.b }));
     const rows = from.concat(out);
     const linked = new Set(out.map(r => r.to)); linked.add(id);   /* a step already feeding this one can be connected back to: that is a loop */
     const opts = $$('.ag-node[data-node]').map(n => n.dataset.node).filter(n => !linked.has(n));
     connSec.dataset.connFor = id;
     connSec.innerHTML = '<div class="ag-sec__head rmx-type-paragraph-s-semibold">Connections</div><div class="ag-sec__body"><div class="ag-conns">' +
-      rows.map(r => '<div class="ag-conn rmx-type-paragraph-s-regular" data-ag-conn data-edge="' + edges.indexOf(r.e) + '"><span class="ag-conn__kind rmx-type-label-s-regular">' + r.kind + '</span><span class="ag-conn__val">' + esc(labelOf(r.to)) + '</span><button type="button" class="ag-conn__x" aria-label="Remove connection" data-ag-rmconn>' + ic('close') + '</button></div>').join('') +
+      rows.map(r => '<div class="ag-conn rmx-type-paragraph-s-regular" data-ag-conn data-edge="' + edges.indexOf(r.e) + '"><span class="ag-conn__kind rmx-type-label-s-regular"' + (r.kind.length > 6 ? ' data-wide' : '') + '>' + r.kind + '</span><span class="ag-conn__val">' + esc(labelOf(r.to)) + '</span><button type="button" class="ag-conn__x" aria-label="Remove connection" data-ag-rmconn>' + ic('close') + '</button></div>').join('') +
       '</div><div class="ag-connect"><div class="rmx-field" data-ag-dd data-k="target" data-rmx-component="Input Field"><button type="button" class="rmx-field__box" data-ag-trigger><span class="rmx-placeholder" data-ag-value>Connect to</span>' + ic('keyboard-arrow-down') + '</button><div class="rmx-menu rmx-menu--list" data-ag-menu hidden>' +
       opts.map(o => '<button type="button" data-value="' + o + '">' + esc(nodeName(o)) + '</button>').join('') +
       '</div></div><button type="button" class="rmx-btn rmx-btn--secondary" data-ag-connect data-rmx-component="Button">Connect</button></div>' +
@@ -493,8 +513,8 @@
   function renderOnbPane(node) {
     const id = node.dataset.node, name = labelOf(id), st = node.dataset.steptype || 'Onboarding', isForm = st === 'Form', isNote = st === 'Notification', form = node.dataset.form || 'Pet Addendum';
     /* Onboarding: a list of steps. Form: one form, with the same settings as the Form step (name, which form, required) */
-    paneOnb.innerHTML = headHtml('onboarding-mark', 'onb', 'RMR', name, delAttr(node)) +
-      '<div class="ag-sec"><div class="ag-sec__head rmx-type-paragraph-s-semibold">Settings</div><div class="ag-sec__body">' + dd('Step Type', st, ['Onboarding', 'Form', 'Notification'], 'steptype') +
+    paneOnb.innerHTML = headHtml('onboarding-mark', 'onb', 'Action', name, delAttr(node)) +
+      '<div class="ag-sec"><div class="ag-sec__head rmx-type-paragraph-s-semibold">Settings</div><div class="ag-sec__body">' + dd('Action Type', 'RMR', ['Notify', 'RMR'], 'acttype') + dd('Step Type', st, ['Onboarding', 'Form', 'Notification'], 'steptype') +
       '<div class="rmx-field" data-rmx-component="Input Field"><span class="rmx-field__label">' + (isForm || isNote ? 'Step Name *' : 'Onboarding Name') + '</span><div class="rmx-field__box"><input type="text" data-k="onb-name" value="' + esc(name) + '" aria-label="' + (isForm || isNote ? 'Step Name' : 'Onboarding Name') + '"></div></div>' +
       (isNote ? '<div class="rmx-field" data-rmx-component="Text Box"><span class="rmx-field__label">Message</span><div class="rmx-field__box ag-textarea ag-textarea--lg"><textarea data-k="rmr-msg" aria-label="Message" placeholder="Write the message to send to the prospect">' + esc(node.dataset.msg != null ? node.dataset.msg : DEFMSG) + '</textarea></div></div>' : '') +
       (isNote && edges.some(e => e.a === id && isBack(e)) ? '<div class="rmx-field" data-rmx-component="Input Field"><span class="rmx-field__label">Repeat up to (times)</span><div class="rmx-field__box"><input type="number" min="1" data-k="rmr-max" value="' + esc(node.dataset.max || '') + '" placeholder="No limit" aria-label="Repeat up to"></div><span class="ag-after__hint rmx-type-label-s-regular">Each repeat waits, then checks again. After the last one the workflow stops.</span></div>' : '') +
@@ -521,6 +541,7 @@
     const o = e.target.closest('[data-ag-menu] [data-value]');
     if (o && !o.closest('[data-ag-connsec]')) {
       const d = o.closest('[data-ag-dd]'), v = o.dataset.value; $('[data-ag-value]', d).textContent = v; $('[data-ag-menu]', d).hidden = true; d.dataset.open = 'false';
+      if (d.dataset.k === 'acttype' && v === 'Notify') { convertToNotify(curOnb); return; }
       if (d.dataset.k === 'steptype') {
         curOnb.dataset.steptype = v;
         /* the name follows the type (Form, or the original name) unless you have already named the step yourself */
@@ -555,29 +576,48 @@
   const trigType = node => node.dataset.ttype || 'Prospect';
   const trigOpt = (node, text) => { if (text === 'When a ' + trigDoc(node) + ' is signed' && trigType(node) === 'Prospect') return SIGNED; const f = TRIG[trigType(node)].find(x => x[1] === text); return f ? f[0] : text.replace(/^When (an? )?/, '').replace(/^./, c => c.toUpperCase()); };   /* canvas text -> option */
   const trigText = (node, opt) => { if (opt === SIGNED) return 'When a ' + trigDoc(node) + ' is signed'; const f = TRIG[trigType(node)].find(x => x[0] === opt); return f ? f[1] : 'When ' + opt.charAt(0).toLowerCase() + opt.slice(1); };   /* option -> canvas text */
+  /* a trigger can wait for more than one event: the first is the Trigger dropdown, the rest are stored on the node (data-textra) and joined with AND / OR (data-tmatch) */
+  const trigBase = node => { if (node.dataset.tbase == null) node.dataset.tbase = $('.ag-node__text', node).textContent.trim(); return node.dataset.tbase; };
+  const trigExtra = node => { try { return JSON.parse(node.dataset.textra || '[]'); } catch (e) { return []; } };
+  const saveExtra = (node, a) => { node.dataset.textra = JSON.stringify(a); };
+  const extraPhrase = (node, x) => (x.opt === SIGNED ? 'a ' + (x.doc || 'Lease') + ' is signed' : trigText(node, x.opt).replace(/^When /, ''));
+  const trigFull = node => trigBase(node) + trigExtra(node).map(x => (node.dataset.tmatch === 'any' ? ' or ' : ' and ') + extraPhrase(node, x)).join('');
+  const syncTrig = node => { const t = trigFull(node); $('.ag-node__text', node).textContent = t; const h = $('.ag-insp__title', paneTrig); if (h) h.textContent = t; draw(); };
   let curTrig = null;
   function renderTrigger(node) {
-    curTrig = node; const text = $('.ag-node__text', node).textContent.trim(), cur = trigOpt(node, text), opts = TRIG[trigType(node)].map(x => x[0]);
+    curTrig = node; const text = $('.ag-node__text', node).textContent.trim(), cur = trigOpt(node, trigBase(node)), opts = TRIG[trigType(node)].map(x => x[0]), extra = trigExtra(node), andor = node.dataset.tmatch === 'any' ? 'any' : 'all';
     paneTrig.innerHTML = headHtml('schedule', 'trig', 'Trigger', text, delAttr(node)) +
-      '<div class="ag-sec"><div class="ag-sec__head rmx-type-paragraph-s-semibold">Settings</div><div class="ag-sec__body">' + dd('Type', trigType(node), Object.keys(TRIG), 'ttype') + dd('Trigger', cur, opts.includes(cur) ? opts : opts.concat(cur), 'trigger') + (cur === SIGNED ? dd('Document', trigDoc(node), DOCS, 'tdoc') : '') + '</div></div>' +
+      '<div class="ag-sec"><div class="ag-sec__head rmx-type-paragraph-s-semibold">Settings</div><div class="ag-sec__body">' + dd('Type', trigType(node), Object.keys(TRIG), 'ttype') + dd('Trigger', cur, opts.includes(cur) ? opts : opts.concat(cur), 'trigger') + (cur === SIGNED ? dd('Document', trigDoc(node), DOCS, 'tdoc') : '') +
+      extra.map((x, i) => '<div class="ag-andor" role="group" aria-label="Match">' + ['all', 'any'].map(m => '<button type="button" class="ag-andor__btn rmx-type-label-s-regular" data-act="tmatch" data-m="' + m + '" aria-pressed="' + (andor === m) + '">' + (m === 'all' ? 'AND' : 'OR') + '</button>').join('') + '</div>' +
+        '<div class="ag-test" data-i="' + i + '">' + dd('Trigger', x.opt, opts, 'xopt') + (x.opt === SIGNED ? dd('Document', x.doc || 'Lease', DOCS, 'xdoc') : '') + '<button type="button" class="ag-link rmx-type-label-m-regular" data-act="del-trig">' + ic('delete-filled') + 'Remove trigger</button></div>').join('') +
+      '<button type="button" class="ag-link rmx-type-paragraph-s-regular" data-act="add-trig">' + ic('add') + 'Add trigger</button></div></div>' +
       '<div class="ag-sec" data-ag-connsec></div>';
     renderConns(node, $('[data-ag-connsec]', paneTrig));
   }
   paneTrig.addEventListener('click', e => {
     if (!curTrig || e.target.closest('[data-ag-connsec]')) return;
     const closeAll = () => $$('[data-ag-menu]', paneTrig).forEach(m => { if (!m.closest('[data-ag-connsec]')) { m.hidden = true; m.closest('[data-ag-dd]').dataset.open = 'false'; } });
+    const act = e.target.closest('[data-act]');
+    if (act && /^(tmatch|add-trig|del-trig)$/.test(act.dataset.act)) {
+      const ex = trigExtra(curTrig);
+      if (act.dataset.act === 'tmatch') curTrig.dataset.tmatch = act.dataset.m;
+      else if (act.dataset.act === 'add-trig') { const used = [trigOpt(curTrig, trigBase(curTrig)), ...ex.map(x => x.opt)]; ex.push({ opt: (TRIG[trigType(curTrig)].find(x => !used.includes(x[0])) || TRIG[trigType(curTrig)][0])[0], doc: 'Lease' }); }
+      else ex.splice(+act.closest('.ag-test').dataset.i, 1);
+      saveExtra(curTrig, ex); syncTrig(curTrig); renderTrigger(curTrig); return;
+    }
     const t = e.target.closest('[data-ag-trigger]');
     if (t) { e.stopPropagation(); const d = t.closest('[data-ag-dd]'), m = $('[data-ag-menu]', d), open = !m.hidden; closeAll(); m.hidden = open; d.dataset.open = String(!open); return; }
     const o = e.target.closest('[data-ag-menu] [data-value]');
     if (o) {
       const d = o.closest('[data-ag-dd]'), v = o.dataset.value; closeAll();
+      if (d.dataset.k === 'xopt' || d.dataset.k === 'xdoc') { const ex = trigExtra(curTrig), x = ex[+d.closest('.ag-test').dataset.i]; if (d.dataset.k === 'xopt') x.opt = v; else x.doc = v; saveExtra(curTrig, ex); syncTrig(curTrig); renderTrigger(curTrig); return; }
       if (d.dataset.k === 'ttype') {   /* a different type has its own triggers: the first one is picked */
-        curTrig.dataset.ttype = v; $('.ag-node__text', curTrig).textContent = TRIG[v][0][1]; draw(); renderTrigger(curTrig); return;
+        curTrig.dataset.ttype = v; curTrig.dataset.tbase = TRIG[v][0][1]; saveExtra(curTrig, []); syncTrig(curTrig); renderTrigger(curTrig); return;
       }
       $('[data-ag-value]', d).textContent = v;
       $$('[data-value]', d).forEach(x => x.removeAttribute('aria-selected')); o.setAttribute('aria-selected', 'true');
       if (d.dataset.k === 'tdoc') curTrig.dataset.tdoc = v;
-      const text = trigText(curTrig, d.dataset.k === 'tdoc' ? SIGNED : v); $('.ag-node__text', curTrig).textContent = text; $('.ag-insp__title', paneTrig).textContent = text; draw(); renderTrigger(curTrig);   /* the Document field shows only for Signable document is signed */
+      curTrig.dataset.tbase = trigText(curTrig, d.dataset.k === 'tdoc' ? SIGNED : v); syncTrig(curTrig); renderTrigger(curTrig);   /* the Document field shows only for Signable document is signed */
     }
   });
   document.addEventListener('click', e => { if (!e.target.closest('[data-ag-dd]')) $$('[data-ag-menu]', paneTrig).forEach(m => { if (!m.closest('[data-ag-connsec]')) { m.hidden = true; m.closest('[data-ag-dd]').dataset.open = 'false'; } }); });
@@ -589,8 +629,8 @@
   function renderWait(node) {
     curWait = node;
     paneWait.innerHTML = headHtml('pause-circle', 'wait', 'Wait', $('.ag-node__text', node).textContent.trim(), delAttr(node)) +
-      '<div class="ag-sec"><div class="ag-sec__head rmx-type-paragraph-s-semibold">Settings</div><div class="ag-sec__body">' +
-      '<div class="ag-when"><span class="rmx-type-paragraph-s-semibold">Wait</span><div class="ag-after"><div class="rmx-field" data-rmx-component="Input Field"><div class="rmx-field__box"><input type="number" min="1" data-k="wait-n" value="' + esc(node.dataset.waitN || '') + '" aria-label="How long to wait"></div></div>' + dd('', node.dataset.waitUnit || 'days', WUNITS, 'wait-unit') + '</div></div>' +
+      '<div class="ag-sec"><div class="ag-sec__head rmx-type-paragraph-s-semibold">Settings</div><div class="ag-sec__body">' + dd('Wait', 'For a set time', WMODES, 'wmode') +
+      '<div class="ag-when"><span class="rmx-type-paragraph-s-semibold">For</span><div class="ag-after"><div class="rmx-field" data-rmx-component="Input Field"><div class="rmx-field__box"><input type="number" min="1" data-k="wait-n" value="' + esc(node.dataset.waitN || '') + '" aria-label="How long to wait"></div></div>' + dd('', node.dataset.waitUnit || 'days', WUNITS, 'wait-unit') + '</div></div>' +
       '</div></div><div class="ag-sec" data-ag-connsec></div>';
     renderConns(node, $('[data-ag-connsec]', paneWait));
   }
@@ -602,9 +642,37 @@
     const t = e.target.closest('[data-ag-trigger]');
     if (t) { e.stopPropagation(); const d = t.closest('[data-ag-dd]'), m = $('[data-ag-menu]', d), open = !m.hidden; closeAll(); m.hidden = open; d.dataset.open = String(!open); return; }
     const o = e.target.closest('[data-ag-menu] [data-value]');
-    if (o) { const d = o.closest('[data-ag-dd]'), v = o.dataset.value; closeAll(); $('[data-ag-value]', d).textContent = v; $$('[data-value]', d).forEach(x => x.removeAttribute('aria-selected')); o.setAttribute('aria-selected', 'true'); curWait.dataset.waitUnit = v; syncWait(); }
+    if (o) { const d = o.closest('[data-ag-dd]'), v = o.dataset.value; closeAll(); if (d.dataset.k === 'wmode') { if (v === 'Until a condition') convertWait(curWait, v); return; } $('[data-ag-value]', d).textContent = v; $$('[data-value]', d).forEach(x => x.removeAttribute('aria-selected')); o.setAttribute('aria-selected', 'true'); curWait.dataset.waitUnit = v; syncWait(); }
   });
   document.addEventListener('click', e => { if (!e.target.closest('[data-ag-dd]')) $$('[data-ag-menu]', paneWait).forEach(m => { if (!m.closest('[data-ag-connsec]')) { m.hidden = true; m.closest('[data-ag-dd]').dataset.open = 'false'; } }); });
+
+  /* ---- wait until: a Wait can pause until a condition is met OR a maximum time passes. It uses the Condition panel (Wait up to / If / Then) and has two exits ---- */
+  const WU_UNITS = ['hours', 'days', 'business days'];
+  const WMODES = ['For a set time', 'Until a condition'];
+  const isWU = n => !!n && n.classList.contains('ag-node--waituntil');
+  const wuUnit = (n, u) => (n === 1 ? u.replace(/s$/, '') : u);
+  const wuErr = node => (+node.dataset.waitN > 0 && Number.isInteger(+node.dataset.waitN) ? '' : 'Enter a whole number greater than 0.');
+  const wuCondText = c => (c.tests.length === 1 && c.tests[0].field === 'Onboarding Status' && c.tests[0].op === 'is equal to' && c.tests[0].val === 'Complete') ? 'onboarding is complete' : c.tests.map(phrase).join(c.match === 'any' ? ' or ' : ' and ');
+  const wuText = node => 'Wait until ' + wuCondText(condOf(node)) + ' or ' + (+node.dataset.waitN > 0 ? node.dataset.waitN : '[amount]') + ' ' + wuUnit(+node.dataset.waitN, node.dataset.waitUnit || 'days') + ' pass';
+  function paintWU(node) {   /* the sentence on the card, and an inline error under it */
+    $('.ag-node__text', node).textContent = wuText(node);
+    let er = $('.ag-node__err', node); const msg = wuErr(node);
+    if (msg && !er) { er = document.createElement('span'); er.className = 'ag-node__err rmx-type-label-s-regular'; node.appendChild(er); }
+    if (er) { if (msg) er.textContent = msg; else er.remove(); }
+    node.classList.toggle('has-error', !!msg);
+  }
+  /* Wait has two modes, chosen in its settings: for a set time, or until a condition */
+  function convertWait(node, mode) {
+    if (mode === 'Until a condition') {
+      if (!condState.has(node)) condState.set(node, { match: 'all', tests: [{ field: 'Onboarding Status', op: 'is equal to', val: 'Complete' }], after: { n: '', unit: 'hours' } });
+      node.classList.add('ag-node--waituntil'); paintWU(node);
+    } else {
+      node.classList.remove('ag-node--waituntil', 'has-error'); const er = $('.ag-node__err', node); if (er) er.remove();
+      $('.ag-node__text', node).textContent = waitText(node);
+      for (let i = edges.length - 1; i >= 0; i--) { const f = edges[i]; if (f.a === node.dataset.node) { if (f.label === 'timeout') edges.splice(i, 1); else if (f.label === 'met') f.label = ''; } }   /* the two exits go back to a single line */
+    }
+    draw(); node.click();
+  }
   /* ---- notify: who gets told ---- */
   const WHO = [['Property Manager', 'the PM'], ['Leasing Agent', 'the leasing agent'], ['Prospect', 'the prospect'], ['Maintenance Team', 'the maintenance team'], ['Accounting', 'accounting']];
   const noteState = new Map(); let curNote = null;
@@ -620,7 +688,7 @@
   function renderNotify(node) {
     curNote = node; const set = notifySet(node);
     paneNote.innerHTML = headHtml('bolt', 'note', 'Action', $('.ag-node__text', node).textContent.trim(), delAttr(node)) +
-      '<div class="ag-sec"><div class="ag-sec__head rmx-type-paragraph-s-semibold">Settings</div><div class="ag-sec__body">' + dd('Action Type', 'Notify', ['Notify'], 'acttype') + dd('Who to notify', whoCur(node), WHO.map(w => w[0]).concat(PEOPLE.map(p => p[0])), 'who') +
+      '<div class="ag-sec"><div class="ag-sec__head rmx-type-paragraph-s-semibold">Settings</div><div class="ag-sec__body">' + dd('Action Type', 'Notify', ['Notify', 'RMR'], 'acttype') + dd('Who to notify', whoCur(node), WHO.map(w => w[0]).concat(PEOPLE.map(p => p[0])), 'who') +
             '<div class="rmx-field" data-rmx-component="Text Box"><div class="ag-fieldhead"><span class="rmx-field__label">Message</span>' +
       '<div class="ag-tpl" data-ag-tpl><button type="button" class="ag-iconbtn" aria-label="Choose a message template" aria-haspopup="menu" data-ag-tpl-btn>' + ic('menu') + '</button>' +
       '<div class="rmx-menu rmx-menu--list ag-tpl__menu" role="menu" data-ag-tpl-menu hidden><div class="ag-tpl__head rmx-type-label-s-regular">Message templates</div>' +
@@ -641,6 +709,7 @@
     const o = e.target.closest('[data-ag-menu] [data-value]');
     if (o) {
       const d = o.closest('[data-ag-dd]'), v = o.dataset.value; $('[data-ag-value]', d).textContent = v; closeAll();
+      if (d.dataset.k === 'acttype' && v === 'RMR') { convertToRmr(curNote); return; }
       if (d.dataset.k === 'who') {
         if (WHO.some(w => w[0] === v)) { noteState.set(curNote, new Set([v])); notePeople.set(curNote, []); } else { noteState.set(curNote, new Set()); notePeople.set(curNote, [v]); }
         const text = whoText(curNote); $('.ag-node__text', curNote).textContent = text; $('.ag-insp__title', paneNote).textContent = text; draw();
@@ -664,7 +733,7 @@
   /* ---- condition: the tests that decide whether the branch runs ---- */
   const CFIELDS = ['Onboarding Status', 'Prospect has a pet', 'Prospect has a vehicle', 'Unit requires move-in coordination', 'Unit', 'Record status', 'Lease type', 'Property'];
   const COPS = ['is equal to', 'is not equal to'], CMATCH = { any: 'Any condition is true', all: 'All conditions are true' };
-  const INIT = { c1: [['Onboarding Status', 'is equal to', 'Complete']], cp: [['Prospect has a pet', 'is equal to', 'Yes']], cv: [['Prospect has a vehicle', 'is equal to', 'Yes']] };
+  const INIT = { c1: [['Onboarding Status', 'is equal to', 'Complete']], w1: [['Onboarding Status', 'is equal to', 'Complete']], cp: [['Prospect has a pet', 'is equal to', 'Yes']], cv: [['Prospect has a vehicle', 'is equal to', 'Yes']] };
   const condState = new Map(); let curCond = null;
   function condOf(node) {
     if (!condState.has(node)) {
@@ -685,21 +754,30 @@
   }
   const afterText = c => { const n = +c.after.n; return n > 0 ? n + ' ' + (n === 1 ? c.after.unit.replace(/s$/, '') : c.after.unit) : ''; };
   const condLabel = c => {
-    const t = c.tests, a = afterText(c);
-    if (t.length === 1 && /^Prospect has a /.test(t[0].field) && t[0].op === 'is equal to' && t[0].val === 'Yes') return 'Does prospect have a ' + t[0].field.slice(15) + (a ? ', checked after ' + a : '');
-    if (t.length === 1 && t[0].field === 'Onboarding Status' && t[0].op === 'is equal to' && t[0].val === 'Complete') return 'Is Onboarding complete' + (a ? ' within ' + a : '');
-    return 'If ' + t.map(phrase).join(c.match === 'any' ? ' OR ' : ' AND ') + (a ? ', checked after ' + a : '');
+    const t = c.tests;
+    if (t.length === 1 && /^Prospect has a /.test(t[0].field) && t[0].op === 'is equal to' && t[0].val === 'Yes') return 'Does prospect have a ' + t[0].field.slice(15) + '?';
+    if (t.length === 1 && t[0].field === 'Onboarding Status' && t[0].op === 'is equal to' && t[0].val === 'Complete') return 'Is Onboarding complete?';
+    return 'If ' + t.map(phrase).join(c.match === 'any' ? ' OR ' : ' AND ');
   };
+  /* the question is the title; a wait before checking is a subtitle under it */
+  function paintCond(node) {
+    const c = condOf(node), a = afterText(c); $('.ag-node__text', node).textContent = condLabel(c);
+    let sub = $('.ag-node__sub', node);
+    if (a && !sub) { sub = document.createElement('span'); sub.className = 'ag-node__sub rmx-type-label-s-regular'; node.appendChild(sub); }
+    if (sub) { if (a) sub.textContent = 'Checked after ' + a; else sub.remove(); }
+  }
   const condSummary = c => 'Takes the Yes path when ' + c.tests.map(phrase).join(c.match === 'any' ? ' or ' : ' and ') + '. Otherwise it takes the No path.';
   /* "If yes, go to" / "If no, go to": the two lines out of a condition */
   const routeOf = (node, lab) => edges.find(e => e.a === node.dataset.node && e.label === lab);
   const routeDd = (node, lab) => {
     const e = routeOf(node, lab), opts = $$('.ag-node[data-node]').map(n => n.dataset.node).filter(i => i !== node.dataset.node).map(nodeName);
-    return '<div class="ag-then"><span class="ag-edgelabel ag-then__chip rmx-type-label-s-regular">' + lab + '</span>' + dd('', e ? nodeName(e.b) : 'Choose a step', opts, 'route-' + lab) + '</div>';
+    const wuExit = EXITS[lab] && isWU(node), CONT = 'Continue to next step';
+    return '<div class="ag-then"><span class="ag-edgelabel ag-then__chip' + (EXITS[lab] ? ' ag-edgelabel--exit' : '') + ' rmx-type-label-s-regular" data-exit="' + lab + '" data-tip="' + (lab === 'timeout' ? 'Timeout' : labTxt(lab, node)) + '">' + chipIcon(lab, node) + '</span>' + dd('', e ? nodeName(e.b) : (wuExit ? CONT : 'Choose a step'), wuExit ? [CONT].concat(opts) : opts, 'route-' + lab) + '</div>';
   };
   /* With both a Yes and a No path, the No step moves to the side of the condition (as in the out of the box flow) so the two lines do not run down together */
-  function placeBeside(cond) {
-    const no = routeOf(cond, 'no'); if (!no || !routeOf(cond, 'yes')) return;
+  function placeBeside(cond, side, main) {
+    side = side || 'no'; main = main || 'yes';
+    const no = routeOf(cond, side); if (!no || !routeOf(cond, main)) return;
     const T = N(no.b), row = cond.closest('.ag-row'); if (!T || !row || T.classList.contains('ag-node--side') || edges.some(f => f !== no && f.b === no.b && f.label)) return;
     for (let i = edges.length - 1; i >= 0; i--) { const f = edges[i]; if (f !== no && f.b === no.b && !f.label && !f.loop && !isBack(f)) edges.splice(i, 1); }   /* the line it hung from before is replaced by the No path */
     const old = T.closest('.ag-row');
@@ -707,30 +785,60 @@
     if (old && old !== row && !old.querySelector('.ag-node') && old.classList.contains('ag-row--ins')) old.remove();
   }
   function renderCondition(node) {
-    curCond = node; const c = condOf(node), text = $('.ag-node__text', node).textContent.trim();
+    if (isWU(node)) return renderWaitUntil(node);
+    curCond = node; const c = condOf(node), text = $('.ag-node__text', node).textContent.trim(), L = t => '<span class="rmx-field__label">' + t + '</span>', waits = +c.after.n > 0;
     paneCond.innerHTML = headHtml('call-split', 'cond', 'Condition', text, delAttr(node)) +
-      '<div class="ag-sec"><div class="ag-sec__head rmx-type-paragraph-s-semibold">Condition</div><div class="ag-sec__body">' +
-      '<div class="ag-when"><span class="rmx-type-paragraph-s-semibold">Wait</span><div class="ag-after"><div class="rmx-field" data-rmx-component="Input Field"><div class="rmx-field__box"><input type="number" min="1" data-k="after-n" value="' + esc(c.after.n) + '" placeholder="Now" aria-label="Wait before checking" title="Leave blank to check straight away"></div></div>' + dd('', c.after.unit, ['minutes', 'hours', 'days'], 'after-unit') + '</div><span class="rmx-type-paragraph-s-regular">then check</span></div>' +
-      '<div class="ag-ifhead"><span class="rmx-type-paragraph-s-semibold">If</span><button type="button" class="ag-link rmx-type-paragraph-s-regular" data-act="add-test">' + ic('add') + 'Add condition</button></div>' +
-      c.tests.map((t, i) => (i ? '<div class="ag-andor" role="group" aria-label="Match">' + ['all', 'any'].map(m => '<button type="button" class="ag-andor__btn rmx-type-label-s-regular" data-act="match" data-m="' + m + '" aria-pressed="' + (c.match === m) + '">' + (m === 'all' ? 'AND' : 'OR') + '</button>').join('') + '</div>' : '') + '<div class="ag-test" data-i="' + i + '">' + dd('', t.field, CFIELDS.includes(t.field) ? CFIELDS : CFIELDS.concat(t.field), 'field') +
-        '<div class="ag-test__row">' + dd('', t.op, COPS, 'op') + (optsFor(t) ? dd('', t.val, optsFor(t), 'val') : '<div class="rmx-field" data-rmx-component="Input Field"><div class="rmx-field__box"><input type="text" data-k="val" value="' + esc(t.val) + '" placeholder="Enter a value" aria-label="Value"></div></div>') + '</div>' +
-        (c.tests.length > 1 ? '<button type="button" class="ag-link rmx-type-label-m-regular" data-act="del-test">' + ic('delete-filled') + 'Remove condition</button>' : '') + '</div>').join('') +
-      '<span class="rmx-type-paragraph-s-semibold">Then</span>' + routeDd(node, 'yes') + routeDd(node, 'no') + '</div></div>' +
+      '<div class="ag-sec ag-sec--wu"><div class="ag-sec__head rmx-type-paragraph-s-semibold">Condition</div><div class="ag-sec__body"><div class="ag-fieldgrp">' + L('If') +
+      c.tests.map((t, i) => (i ? '<div class="ag-andor" role="group" aria-label="Match">' + ['all', 'any'].map(m => '<button type="button" class="ag-andor__btn rmx-type-label-s-regular" data-act="match" data-m="' + m + '" aria-pressed="' + (c.match === m) + '">' + (m === 'all' ? 'AND' : 'OR') + '</button>').join('') + '</div>' : '') + '<div class="ag-test" data-i="' + i + '">' + (i ? '<button type="button" class="ag-test__x" data-act="del-test" aria-label="Remove condition">' + ic('close') + '</button>' : '') + dd('', t.field, CFIELDS.includes(t.field) ? CFIELDS : CFIELDS.concat(t.field), 'field') +
+        '<div class="ag-test__row">' + dd('', t.op, COPS, 'op') + (optsFor(t) ? dd('', t.val, optsFor(t), 'val') : '<div class="rmx-field" data-rmx-component="Input Field"><div class="rmx-field__box"><input type="text" data-k="val" value="' + esc(t.val) + '" placeholder="Enter a value" aria-label="Value"></div></div>') + '</div></div>').join('') +
+      '<button type="button" class="ag-link rmx-type-label-m-regular ag-addtest" data-act="add-test">' + ic('add') + 'Add condition</button></div>' +
+      '<div class="ag-fieldgrp">' + chk('wait-on', 'Wait before checking', waits) + (waits ? '<div class="ag-after"><div class="rmx-field" data-rmx-component="Input Field"><div class="rmx-field__box"><input type="number" min="1" data-k="after-n" value="' + esc(c.after.n) + '" aria-label="Wait before checking"></div></div>' + dd('', c.after.unit, ['minutes', 'hours', 'days'], 'after-unit') + '</div>' : '') + '</div>' +
+      '<div class="ag-fieldgrp">' + L('Then') + routeDd(node, 'yes') + routeDd(node, 'no') + '</div></div></div>' +
+      '<div class="ag-sec" data-ag-connsec></div>';
+    renderConns(node, $('[data-ag-connsec]', paneCond));
+  }
+  /* the Wait until panel reads as one sentence: Wait / Until [conditions] / Or up to [time] / Then [exits] */
+  function renderWaitUntil(node) {
+    curCond = node; const c = condOf(node), L = t => '<span class="rmx-field__label">' + t + '</span>', many = c.tests.length > 1;
+    node.dataset.conditionMatch = c.match === 'any' ? 'any' : 'all';
+    paneCond.innerHTML = headHtml('pause-circle', 'wait', 'Wait', $('.ag-node__text', node).textContent.trim(), delAttr(node)) +
+      '<div class="ag-sec ag-sec--wu"><div class="ag-sec__head rmx-type-paragraph-s-semibold">Settings</div><div class="ag-sec__body">' +
+      dd('Wait', 'Until a condition', WMODES, 'wmode') +
+      '<div class="ag-fieldgrp">' + L('Until') +
+      c.tests.map((t, i) => (i ? '<div class="ag-andor" role="group" aria-label="Match">' + ['all', 'any'].map(m => '<button type="button" class="ag-andor__btn rmx-type-label-s-regular" data-act="match" data-m="' + m + '" aria-pressed="' + (c.match === m) + '">' + (m === 'all' ? 'AND' : 'OR') + '</button>').join('') + '</div>' : '') + '<div class="ag-test" data-i="' + i + '">' + (i ? '<button type="button" class="ag-test__x" data-act="del-test" aria-label="Remove condition">' + ic('close') + '</button>' : '') + dd('', t.field, CFIELDS.includes(t.field) ? CFIELDS : CFIELDS.concat(t.field), 'field') +
+        '<div class="ag-test__row">' + dd('', t.op, COPS, 'op') + (optsFor(t) ? dd('', t.val, optsFor(t), 'val') : '<div class="rmx-field" data-rmx-component="Input Field"><div class="rmx-field__box"><input type="text" data-k="val" value="' + esc(t.val) + '" placeholder="Enter a value" aria-label="Value"></div></div>') + '</div></div>').join('') +
+      '<button type="button" class="ag-link rmx-type-label-m-regular ag-addtest" data-act="add-test">' + ic('add') + 'Add condition</button></div>' +
+      '<div class="ag-fieldgrp">' + L('Or up to') + '<div class="ag-after"><div class="rmx-field" data-rmx-component="Input Field"><div class="rmx-field__box"><input type="number" min="1" step="1" data-k="after-n" value="' + esc(node.dataset.waitN || '') + '" aria-label="Maximum time to wait"></div></div>' + dd('', node.dataset.waitUnit || 'days', WU_UNITS, 'after-unit') + '</div>' +
+      (wuErr(node) ? '<span class="ag-fielderr rmx-type-label-s-regular" data-err>' + wuErr(node) + '</span>' : '') + '</div>' +
+      '<div class="ag-fieldgrp">' + L('Then') + routeDd(node, 'met') + routeDd(node, 'timeout') + '</div></div></div>' +
       '<div class="ag-sec" data-ag-connsec></div>';
     renderConns(node, $('[data-ag-connsec]', paneCond));
   }
   /* keep the summary, the inspector title and the label on the canvas in step with the tests */
   const setSummary = () => {
+    if (isWU(curCond)) {
+      paintWU(curCond); const h = $('.ag-insp__title', paneCond); if (h) h.textContent = wuText(curCond); draw();
+      const chip = $('[data-exit="timeout"]', paneCond); if (chip) { chip.innerHTML = chipIcon('timeout', curCond); chip.dataset.tip = 'Timeout'; }
+      const er = $('[data-err]', paneCond), msg = wuErr(curCond);
+      if (er) { if (msg) er.textContent = msg; else er.remove(); } else if (msg) $('.ag-after', paneCond).insertAdjacentHTML('afterend', '<span class="ag-fielderr rmx-type-label-s-regular" data-err>' + msg + '</span>');
+      return;
+    }
     const c = condOf(curCond), s = $('[data-ag-summary]', paneCond), h = $('.ag-insp__title', paneCond);
     if (s) s.textContent = condSummary(c);
-    $('.ag-node__text', curCond).textContent = condLabel(c); if (h) h.textContent = condLabel(c);
+    paintCond(curCond); if (h) h.textContent = condLabel(c);
     draw();
   };
+  $$('.ag-node--waituntil').forEach(paintWU);
   paneCond.addEventListener('input', e => {
     const k = e.target.dataset.k, row = e.target.closest('.ag-test');
+    if (k === 'after-n' && isWU(curCond)) { curCond.dataset.waitN = e.target.value; setSummary(); return; }
     if (k === 'after-n') { condOf(curCond).after.n = e.target.value; setSummary(); return; }
     if (k !== 'val' || !row) return;
     condOf(curCond).tests[+row.dataset.i].val = e.target.value; setSummary();
+  });
+  paneCond.addEventListener('rmx:change', e => {   /* "Wait before checking": ticking it shows the amount and unit */
+    const k = e.target.closest('[data-k="wait-on"]'); if (!k || isWU(curCond)) return;
+    const c = condOf(curCond); c.after.n = e.detail.checked ? (+c.after.n > 0 ? c.after.n : '1') : ''; setSummary(); renderCondition(curCond);
   });
   paneCond.addEventListener('click', e => {
     if (e.target.closest('[data-ag-connsec]')) return;
@@ -741,12 +849,15 @@
     if (o) {
       const d = o.closest('[data-ag-dd]'), v = o.dataset.value, k = d.dataset.k, row = d.closest('.ag-test');
       $('[data-ag-value]', d).textContent = v; $$('[data-value]', d).forEach(x => x.removeAttribute('aria-selected')); o.setAttribute('aria-selected', 'true'); closeAll();
-      if (k === 'route-yes' || k === 'route-no') {   /* where the Yes / No path goes: re-points (or adds) that line */
+      if (k === 'wmode') { if (v === 'For a set time') convertWait(curCond, v); return; }
+      if (/^route-(yes|no|met|timeout)$/.test(k)) {   /* where the Yes / No (or Done / Timed out) path goes: re-points (or adds) that line */
         const lab = k.slice(6), id = $$('.ag-node[data-node]').map(n => n.dataset.node).find(i => nodeName(i) === v), e = routeOf(curCond, lab);
+        if (v === 'Continue to next step') { const k = edges.indexOf(e); if (k >= 0) edges.splice(k, 1); renderConns(curCond, $('[data-ag-connsec]', paneCond)); draw(); return; }
         if (id) { if (e) e.b = id; else edges.push({ a: curCond.dataset.node, b: id, loop: false, hidden: false, label: lab }); }
-        placeBeside(curCond); renderConns(curCond, $('[data-ag-connsec]', paneCond)); draw(); return;
+        if (isWU(curCond)) placeBeside(curCond, 'timeout', 'met'); else placeBeside(curCond);
+        renderConns(curCond, $('[data-ag-connsec]', paneCond)); draw(); return;
       }
-      if (k === 'after-unit') c.after.unit = v;
+      if (k === 'after-unit') { if (isWU(curCond)) { curCond.dataset.waitUnit = v; setSummary(); return; } c.after.unit = v; }
       else if (k === 'match') c.match = v === CMATCH.all ? 'all' : 'any';
       else if (row) { const t = c.tests[+row.dataset.i]; t[k] = v; if (k === 'field') { t.val = firstVal(v); setSummary(); renderCondition(curCond); return; } }
       setSummary(); return;
