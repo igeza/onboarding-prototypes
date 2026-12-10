@@ -514,7 +514,7 @@
     const id = node.dataset.node, name = labelOf(id), st = node.dataset.steptype || 'Onboarding', isForm = st === 'Form', isNote = st === 'Notification', form = node.dataset.form || 'Pet Addendum';
     /* Onboarding: a list of steps. Form: one form, with the same settings as the Form step (name, which form, required) */
     paneOnb.innerHTML = headHtml('onboarding-mark', 'onb', 'Action', name, delAttr(node)) +
-      '<div class="ag-sec"><div class="ag-sec__head rmx-type-paragraph-s-semibold">Settings</div><div class="ag-sec__body">' + dd('Action Type', 'Sent to RMR', ['Notify', 'Sent to RMR'], 'acttype') + dd('Step Type', st, ['Onboarding', 'Form', 'Notification'], 'steptype') +
+      '<div class="ag-sec"><div class="ag-sec__head rmx-type-paragraph-s-semibold">Settings</div><div class="ag-sec__body">' + dd('Action Type', 'Send to RMR', ['Notify', 'Send to RMR'], 'acttype') + dd('Step Type', st, ['Onboarding', 'Form', 'Notification'], 'steptype') +
       '<div class="rmx-field" data-rmx-component="Input Field"><span class="rmx-field__label">' + (isForm || isNote ? 'Step Name *' : 'Onboarding Name') + '</span><div class="rmx-field__box"><input type="text" data-k="onb-name" value="' + esc(name) + '" aria-label="' + (isForm || isNote ? 'Step Name' : 'Onboarding Name') + '"></div></div>' +
       (isNote ? '<div class="rmx-field" data-rmx-component="Text Box"><span class="rmx-field__label">Message</span><div class="rmx-field__box ag-textarea ag-textarea--lg"><textarea data-k="rmr-msg" aria-label="Message" placeholder="Write the message to send to the prospect">' + esc(node.dataset.msg != null ? node.dataset.msg : DEFMSG) + '</textarea></div></div>' : '') +
       (isNote && edges.some(e => e.a === id && isBack(e)) ? '<div class="rmx-field" data-rmx-component="Input Field"><span class="rmx-field__label">Repeat up to (times)</span><div class="rmx-field__box"><input type="number" min="1" data-k="rmr-max" value="' + esc(node.dataset.max || '') + '" placeholder="No limit" aria-label="Repeat up to"></div><span class="ag-after__hint rmx-type-label-s-regular">Each repeat waits, then checks again. After the last one the workflow stops.</span></div>' : '') +
@@ -688,7 +688,7 @@
   function renderNotify(node) {
     curNote = node; const set = notifySet(node);
     paneNote.innerHTML = headHtml('bolt', 'note', 'Action', $('.ag-node__text', node).textContent.trim(), delAttr(node)) +
-      '<div class="ag-sec"><div class="ag-sec__head rmx-type-paragraph-s-semibold">Settings</div><div class="ag-sec__body">' + dd('Action Type', 'Notify', ['Notify', 'Sent to RMR'], 'acttype') + dd('Who to notify', whoCur(node), WHO.map(w => w[0]).concat(PEOPLE.map(p => p[0])), 'who') +
+      '<div class="ag-sec"><div class="ag-sec__head rmx-type-paragraph-s-semibold">Settings</div><div class="ag-sec__body">' + dd('Action Type', 'Notify', ['Notify', 'Send to RMR'], 'acttype') + dd('Who to notify', whoCur(node), WHO.map(w => w[0]).concat(PEOPLE.map(p => p[0])), 'who') +
             '<div class="rmx-field" data-rmx-component="Text Box"><div class="ag-fieldhead"><span class="rmx-field__label">Message</span>' +
       '<div class="ag-tpl" data-ag-tpl><button type="button" class="ag-iconbtn" aria-label="Choose a message template" aria-haspopup="menu" data-ag-tpl-btn>' + ic('menu') + '</button>' +
       '<div class="rmx-menu rmx-menu--list ag-tpl__menu" role="menu" data-ag-tpl-menu hidden><div class="ag-tpl__head rmx-type-label-s-regular">Message templates</div>' +
@@ -709,7 +709,7 @@
     const o = e.target.closest('[data-ag-menu] [data-value]');
     if (o) {
       const d = o.closest('[data-ag-dd]'), v = o.dataset.value; $('[data-ag-value]', d).textContent = v; closeAll();
-      if (d.dataset.k === 'acttype' && v === 'Sent to RMR') { convertToRmr(curNote); return; }
+      if (d.dataset.k === 'acttype' && v === 'Send to RMR') { convertToRmr(curNote); return; }
       if (d.dataset.k === 'who') {
         if (WHO.some(w => w[0] === v)) { noteState.set(curNote, new Set([v])); notePeople.set(curNote, []); } else { noteState.set(curNote, new Set()); notePeople.set(curNote, [v]); }
         const text = whoText(curNote); $('.ag-node__text', curNote).textContent = text; $('.ag-insp__title', paneNote).textContent = text; draw();
