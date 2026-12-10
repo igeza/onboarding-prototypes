@@ -146,8 +146,8 @@
 .ag-order .rmx-check { gap: var(--spacing-xs); }
 .ag-conns { display: flex; flex-direction: column; }
 .ag-conn { display: flex; align-items: center; gap: var(--spacing-xs); padding: var(--spacing-xs) 0; border-bottom: 1px solid var(--border-primary); color: var(--text-secondary); }
-.ag-conn__kind { width: 33px; flex: none; color: var(--text-disabled); text-transform: uppercase; }
-.ag-conn__val { flex: 1; min-width: 0; }
+.ag-conn__kind { width: 88px; flex: none; color: var(--text-disabled); text-transform: uppercase; }
+.ag-conn__val { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }   /* long names truncate; the full name is the hover title */
 .ag-conn__x { background: none; border: 0; color: var(--icon-primary); padding: 0; cursor: pointer; display: grid; place-items: center; width: 20px; height: 20px; }
 .ag-conn__x .rmx-icon { width: 20px; height: 20px; }
 .ag-connect { display: flex; align-items: flex-start; gap: var(--spacing-xs); }
@@ -479,7 +479,6 @@ body.ag-resizing { cursor: col-resize; user-select: none; }
 .ag-addtest { align-self: flex-start; }
 .ag-test__x { position: absolute; top: -10px; right: -10px; width: 20px; height: 20px; display: grid; place-items: center; padding: 0; border: 1px solid var(--border-primary); border-radius: 50%; background: var(--surface-primary, #fff); color: var(--text-secondary, inherit); cursor: pointer; }
 .ag-test__x svg { width: 12px; height: 12px; }
-.ag-conn__kind:is(:lang(x-none), [data-wide]) { width: 88px; }
 
 .ag-andor__btn { padding: var(--spacing-xxs) var(--spacing-md); min-height: 28px; }
 .ag-sec--wu .ag-andor { margin: var(--spacing-xxs) 0; }

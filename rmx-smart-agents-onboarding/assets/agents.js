@@ -231,7 +231,7 @@
     Action: { cls: 'notify ag-node--action', tagcls: 'action', icon: 'bolt', tag: 'Action', text: 'Notify the PM that onboarding was completed' },
     Notify: { cls: 'notify', icon: 'campaign-outline', tag: 'Action', text: 'Notify the PM that onboarding was completed' },
     Wait: { cls: 'wait', icon: 'pause-circle', tag: 'Wait', text: 'Wait 7 days' },
-    RMR: { cls: 'onboarding', icon: 'onboarding-mark', tag: 'Action', text: 'New Onboarding' }
+    RMR: { cls: 'onboarding', icon: 'onboarding-mark', tag: 'Action', text: 'Send New Onboarding' }
   };
   function insertAfterNode(S, N) {
     const sid = S.dataset.node, nid = N.dataset.node, cx = box(S).cx;
@@ -255,7 +255,7 @@
     const tagrow = '<div class="ag-node__tagrow">' + ic(d.icon, '') + '<span class="ag-tag ag-tag--' + (d.tagcls || d.cls) + ' rmx-type-label-s-medium">' + d.tag + '</span>' + (d.cls === 'onboarding' ? '<button type="button" class="ag-chev" aria-label="Collapse or expand" data-ag-chev>' + ic('keyboard-arrow-down') + '</button>' : '') + '</div>';
     if (d.cls === 'onboarding') {
       el.setAttribute('data-ag-onb', '');
-      el.innerHTML = tagrow + '<div class="ag-node__titles"><span class="ag-node__text rmx-type-paragraph-s-semibold">' + d.text + '</span><span class="ag-node__sub rmx-type-label-s-regular">Sent to rmResident Portal</span></div><div class="ag-node__steps"></div>';
+      el.innerHTML = tagrow + '<div class="ag-node__titles"><span class="ag-node__text rmx-type-paragraph-s-semibold">' + d.text + '</span><span class="ag-node__sub rmx-type-label-s-regular">To rmResident Portal</span></div><div class="ag-node__steps"></div>';
     } else el.innerHTML = tagrow + '<span class="ag-node__text rmx-type-paragraph-s-semibold">' + d.text + '</span>';
     /* with something selected, the new step goes in line directly after it, taking over its outgoing connections; with nothing selected it waits at the bottom */
     const sStep = $('.ag-step.is-selected'), sel = (sStep && sStep.closest('.ag-node')) || $('.ag-node.is-selected');
@@ -273,7 +273,7 @@
   function convertToRmr(node) {
     const d = LIBNODES.RMR, el = document.createElement('div');
     el.className = 'ag-node ag-node--onboarding' + (node.classList.contains('ag-node--side') ? ' ag-node--side' : ''); el.dataset.node = node.dataset.node; el.setAttribute('data-ag-onb', ''); el.style.cssText = node.style.cssText;
-    el.innerHTML = '<div class="ag-node__tagrow">' + ic(d.icon, '') + '<span class="ag-tag ag-tag--onboarding rmx-type-label-s-medium">Action</span><button type="button" class="ag-chev" aria-label="Collapse or expand" data-ag-chev>' + ic('keyboard-arrow-down') + '</button></div><div class="ag-node__titles"><span class="ag-node__text rmx-type-paragraph-s-semibold">' + d.text + '</span><span class="ag-node__sub rmx-type-label-s-regular">Sent to rmResident Portal</span></div><div class="ag-node__steps"></div>';
+    el.innerHTML = '<div class="ag-node__tagrow">' + ic(d.icon, '') + '<span class="ag-tag ag-tag--onboarding rmx-type-label-s-medium">Action</span><button type="button" class="ag-chev" aria-label="Collapse or expand" data-ag-chev>' + ic('keyboard-arrow-down') + '</button></div><div class="ag-node__titles"><span class="ag-node__text rmx-type-paragraph-s-semibold">' + d.text + '</span><span class="ag-node__sub rmx-type-label-s-regular">To rmResident Portal</span></div><div class="ag-node__steps"></div>';
     node.replaceWith(el); autoGroup(el); refreshGroupUI(); draw(); el.click();
   }
   function convertToNotify(node) {
@@ -400,7 +400,7 @@
     const opts = $$('.ag-node[data-node]').map(n => n.dataset.node).filter(n => !linked.has(n));
     connSec.dataset.connFor = id;
     connSec.innerHTML = '<div class="ag-sec__head rmx-type-paragraph-s-semibold">Connections</div><div class="ag-sec__body"><div class="ag-conns">' +
-      rows.map(r => '<div class="ag-conn rmx-type-paragraph-s-regular" data-ag-conn data-edge="' + edges.indexOf(r.e) + '"><span class="ag-conn__kind rmx-type-label-s-regular"' + (r.kind.length > 6 ? ' data-wide' : '') + '>' + r.kind + '</span><span class="ag-conn__val">' + esc(labelOf(r.to)) + '</span><button type="button" class="ag-conn__x" aria-label="Remove connection" data-ag-rmconn>' + ic('close') + '</button></div>').join('') +
+      rows.map(r => '<div class="ag-conn rmx-type-paragraph-s-regular" data-ag-conn data-edge="' + edges.indexOf(r.e) + '"><span class="ag-conn__kind rmx-type-label-s-regular"' + (r.kind.length > 6 ? ' data-wide' : '') + '>' + r.kind + '</span><span class="ag-conn__val" title="' + esc(labelOf(r.to)) + '">' + esc(labelOf(r.to)) + '</span><button type="button" class="ag-conn__x" aria-label="Remove connection" data-ag-rmconn>' + ic('close') + '</button></div>').join('') +
       '</div><div class="ag-connect"><div class="rmx-field" data-ag-dd data-k="target" data-rmx-component="Input Field"><button type="button" class="rmx-field__box" data-ag-trigger><span class="rmx-placeholder" data-ag-value>Connect to</span>' + ic('keyboard-arrow-down') + '</button><div class="rmx-menu rmx-menu--list" data-ag-menu hidden>' +
       opts.map(o => '<button type="button" data-value="' + o + '">' + esc(nodeName(o)) + '</button>').join('') +
       '</div></div><button type="button" class="rmx-btn rmx-btn--secondary" data-ag-connect data-rmx-component="Button">Connect</button></div>' +
@@ -514,7 +514,7 @@
     const id = node.dataset.node, name = labelOf(id), st = node.dataset.steptype || 'Onboarding', isForm = st === 'Form', isNote = st === 'Notification', form = node.dataset.form || 'Pet Addendum';
     /* Onboarding: a list of steps. Form: one form, with the same settings as the Form step (name, which form, required) */
     paneOnb.innerHTML = headHtml('onboarding-mark', 'onb', 'Action', name, delAttr(node)) +
-      '<div class="ag-sec"><div class="ag-sec__head rmx-type-paragraph-s-semibold">Settings</div><div class="ag-sec__body">' + dd('Action Type', 'RMR', ['Notify', 'RMR'], 'acttype') + dd('Step Type', st, ['Onboarding', 'Form', 'Notification'], 'steptype') +
+      '<div class="ag-sec"><div class="ag-sec__head rmx-type-paragraph-s-semibold">Settings</div><div class="ag-sec__body">' + dd('Action Type', 'Sent to RMR', ['Notify', 'Sent to RMR'], 'acttype') + dd('Step Type', st, ['Onboarding', 'Form', 'Notification'], 'steptype') +
       '<div class="rmx-field" data-rmx-component="Input Field"><span class="rmx-field__label">' + (isForm || isNote ? 'Step Name *' : 'Onboarding Name') + '</span><div class="rmx-field__box"><input type="text" data-k="onb-name" value="' + esc(name) + '" aria-label="' + (isForm || isNote ? 'Step Name' : 'Onboarding Name') + '"></div></div>' +
       (isNote ? '<div class="rmx-field" data-rmx-component="Text Box"><span class="rmx-field__label">Message</span><div class="rmx-field__box ag-textarea ag-textarea--lg"><textarea data-k="rmr-msg" aria-label="Message" placeholder="Write the message to send to the prospect">' + esc(node.dataset.msg != null ? node.dataset.msg : DEFMSG) + '</textarea></div></div>' : '') +
       (isNote && edges.some(e => e.a === id && isBack(e)) ? '<div class="rmx-field" data-rmx-component="Input Field"><span class="rmx-field__label">Repeat up to (times)</span><div class="rmx-field__box"><input type="number" min="1" data-k="rmr-max" value="' + esc(node.dataset.max || '') + '" placeholder="No limit" aria-label="Repeat up to"></div><span class="ag-after__hint rmx-type-label-s-regular">Each repeat waits, then checks again. After the last one the workflow stops.</span></div>' : '') +
@@ -688,7 +688,7 @@
   function renderNotify(node) {
     curNote = node; const set = notifySet(node);
     paneNote.innerHTML = headHtml('bolt', 'note', 'Action', $('.ag-node__text', node).textContent.trim(), delAttr(node)) +
-      '<div class="ag-sec"><div class="ag-sec__head rmx-type-paragraph-s-semibold">Settings</div><div class="ag-sec__body">' + dd('Action Type', 'Notify', ['Notify', 'RMR'], 'acttype') + dd('Who to notify', whoCur(node), WHO.map(w => w[0]).concat(PEOPLE.map(p => p[0])), 'who') +
+      '<div class="ag-sec"><div class="ag-sec__head rmx-type-paragraph-s-semibold">Settings</div><div class="ag-sec__body">' + dd('Action Type', 'Notify', ['Notify', 'Sent to RMR'], 'acttype') + dd('Who to notify', whoCur(node), WHO.map(w => w[0]).concat(PEOPLE.map(p => p[0])), 'who') +
             '<div class="rmx-field" data-rmx-component="Text Box"><div class="ag-fieldhead"><span class="rmx-field__label">Message</span>' +
       '<div class="ag-tpl" data-ag-tpl><button type="button" class="ag-iconbtn" aria-label="Choose a message template" aria-haspopup="menu" data-ag-tpl-btn>' + ic('menu') + '</button>' +
       '<div class="rmx-menu rmx-menu--list ag-tpl__menu" role="menu" data-ag-tpl-menu hidden><div class="ag-tpl__head rmx-type-label-s-regular">Message templates</div>' +
@@ -709,7 +709,7 @@
     const o = e.target.closest('[data-ag-menu] [data-value]');
     if (o) {
       const d = o.closest('[data-ag-dd]'), v = o.dataset.value; $('[data-ag-value]', d).textContent = v; closeAll();
-      if (d.dataset.k === 'acttype' && v === 'RMR') { convertToRmr(curNote); return; }
+      if (d.dataset.k === 'acttype' && v === 'Sent to RMR') { convertToRmr(curNote); return; }
       if (d.dataset.k === 'who') {
         if (WHO.some(w => w[0] === v)) { noteState.set(curNote, new Set([v])); notePeople.set(curNote, []); } else { noteState.set(curNote, new Set()); notePeople.set(curNote, [v]); }
         const text = whoText(curNote); $('.ag-node__text', curNote).textContent = text; $('.ag-insp__title', paneNote).textContent = text; draw();
