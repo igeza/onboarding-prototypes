@@ -284,7 +284,7 @@
   }
   /* a workflow has one trigger: the Trigger tool is disabled while there is one on the canvas */
   const hasTrigger = () => !!$('.ag-node--trigger');
-  const syncTriggerTool = () => { const on = hasTrigger(); $$('[data-lib-add="Trigger"]').forEach(b => { b.disabled = on; b.draggable = !on; b.title = on ? 'A workflow can have only one trigger' : ''; }); };
+  const syncTriggerTool = () => { const on = hasTrigger(); $$('[data-lib-add="Trigger"]').forEach(b => { b.hidden = on; b.disabled = on; b.draggable = !on; }); };
   new MutationObserver(syncTriggerTool).observe($('[data-ag-flow]'), { childList: true, subtree: true }); syncTriggerTool();
   document.addEventListener('click', e => { const b = e.target.closest('[data-lib-add]'); if (b && !(b.dataset.libAdd === 'Trigger' && hasTrigger())) addNode(b.dataset.libAdd); });
   document.addEventListener('dragstart', e => { const b = e.target.closest && e.target.closest('[data-lib-add]'); if (b) { libDrag = b.dataset.libAdd; e.dataTransfer.setData('text/plain', 'lib:' + libDrag); e.dataTransfer.effectAllowed = 'copy'; } });
@@ -656,8 +656,9 @@
   const isWU = n => !!n && n.classList.contains('ag-node--waituntil');
   const wuUnit = (n, u) => (n === 1 ? u.replace(/s$/, '') : u);
   const wuErr = node => (+node.dataset.waitN > 0 && Number.isInteger(+node.dataset.waitN) ? '' : 'Enter a whole number greater than 0.');
-  const wuCondText = c => (c.tests.length === 1 && c.tests[0].field === 'Onboarding Status' && c.tests[0].op === 'is equal to' && c.tests[0].val === 'Complete') ? 'onboarding is complete' : c.tests.map(phrase).join(c.match === 'any' ? ' or ' : ' and ');
-  const wuText = node => 'Wait until ' + wuCondText(condOf(node)) + ' or ' + (+node.dataset.waitN > 0 ? node.dataset.waitN : '[amount]') + ' ' + wuUnit(+node.dataset.waitN, node.dataset.waitUnit || 'days') + ' pass';
+  const wuEvent = node => node.dataset.wevent || 'Onboarding is completed', WU_EVENTS = () => TRIG.Prospect.map(x => x[0]);   /* the same events as the Trigger dropdown */
+  const wuCondText = node => { const f = TRIG.Prospect.find(x => x[0] === wuEvent(node)); return f ? f[1].replace(/^When /, '') : wuEvent(node).toLowerCase(); };
+  const wuText = node => 'Wait until ' + wuCondText(node) + ' or ' + (+node.dataset.waitN > 0 ? node.dataset.waitN : '[amount]') + ' ' + wuUnit(+node.dataset.waitN, node.dataset.waitUnit || 'days') + ' pass';
   function paintWU(node) {   /* the sentence on the card, and an inline error under it */
     $('.ag-node__text', node).textContent = wuText(node);
     let er = $('.ag-node__err', node); const msg = wuErr(node);
@@ -847,10 +848,7 @@
     paneCond.innerHTML = headHtml('pause-circle', 'wait', 'Wait', $('.ag-node__text', node).textContent.trim(), delAttr(node)) +
       '<div class="ag-sec ag-sec--wu"><div class="ag-sec__head rmx-type-paragraph-s-semibold">Settings</div><div class="ag-sec__body">' +
       dd('Wait', 'Until a condition', WMODES, 'wmode') +
-      '<div class="ag-fieldgrp">' + L('Until') +
-      c.tests.map((t, i) => (i ? '<div class="ag-andor" role="group" aria-label="Match">' + ['all', 'any'].map(m => '<button type="button" class="ag-andor__btn rmx-type-label-s-regular" data-act="match" data-m="' + m + '" aria-pressed="' + (c.match === m) + '">' + (m === 'all' ? 'AND' : 'OR') + '</button>').join('') + '</div>' : '') + '<div class="ag-test" data-i="' + i + '">' + (i ? '<button type="button" class="ag-test__x" data-act="del-test" aria-label="Remove condition">' + ic('close') + '</button>' : '') + dd('', t.field, CFIELDS.includes(t.field) ? CFIELDS : CFIELDS.concat(t.field), 'field') +
-        '<div class="ag-test__row">' + dd('', t.op, COPS, 'op') + (optsFor(t) ? dd('', t.val, optsFor(t), 'val') : '<div class="rmx-field" data-rmx-component="Input Field"><div class="rmx-field__box"><input type="text" data-k="val" value="' + esc(t.val) + '" placeholder="Enter a value" aria-label="Value"></div></div>') + '</div></div>').join('') +
-      '<button type="button" class="ag-link rmx-type-label-m-regular ag-addtest" data-act="add-test">' + ic('add') + 'Add condition</button></div>' +
+      '<div class="ag-fieldgrp">' + L('Until') + dd('', wuEvent(node), WU_EVENTS(), 'wevent') + '</div>' +
       '<div class="ag-fieldgrp">' + L('Or up to') + '<div class="ag-after"><div class="rmx-field" data-rmx-component="Input Field"><div class="rmx-field__box"><input type="number" min="1" step="1" data-k="after-n" value="' + esc(node.dataset.waitN || '') + '" aria-label="Maximum time to wait"></div></div>' + dd('', node.dataset.waitUnit || 'days', WU_UNITS, 'after-unit') + '</div>' +
       (wuErr(node) ? '<span class="ag-fielderr rmx-type-label-s-regular" data-err>' + wuErr(node) + '</span>' : '') + '</div>' +
       '<div class="ag-fieldgrp">' + L('Then') + routeDd(node, 'met') + routeDd(node, 'timeout') + '</div></div></div>' +
@@ -893,6 +891,7 @@
       const d = o.closest('[data-ag-dd]'), v = o.dataset.value, k = d.dataset.k, row = d.closest('.ag-test');
       $('[data-ag-value]', d).textContent = v; $$('[data-value]', d).forEach(x => x.removeAttribute('aria-selected')); o.setAttribute('aria-selected', 'true'); closeAll();
       if (k === 'wmode') { if (v === 'For a set time') convertWait(curCond, v); return; }
+      if (k === 'wevent') { curCond.dataset.wevent = v; setSummary(); return; }
       if (/^route-(yes|no|met|timeout)$/.test(k)) {   /* where the Yes / No (or Done / Timed out) path goes: re-points (or adds) that line */
         const lab = k.slice(6), id = $$('.ag-node[data-node]').map(n => n.dataset.node).find(i => nodeName(i) === v), e = routeOf(curCond, lab);
         if (v === 'Continue to next step') { const k = edges.indexOf(e); if (k >= 0) edges.splice(k, 1); renderConns(curCond, $('[data-ag-connsec]', paneCond)); draw(); return; }

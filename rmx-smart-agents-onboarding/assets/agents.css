@@ -555,3 +555,5 @@ body.ag-resizing { cursor: col-resize; user-select: none; }
 
 .ag-lib__item:disabled { opacity: .45; cursor: not-allowed; }
 .ag-lib__item:disabled:hover { background: none; }
+
+.ag-lib__item[hidden] { display: none; }
