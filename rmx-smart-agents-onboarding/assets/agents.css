@@ -501,3 +501,37 @@ body.ag-resizing { cursor: col-resize; user-select: none; }
 .ag-node--condition > .ag-node__sub { display: block; margin-top: -5px; }   /* the wait-before-checking subtitle sits right under the question (the card has a 6px gap) */
 /* card title and subtitle sit tight; the steps below get more room than that */
 .ag-node__titles { gap: 0; margin-bottom: var(--spacing-xxs); }
+
+/* properties selector */
+.ag-propsel { display: block; }
+.ag-psel__trigger { display: flex; align-items: center; justify-content: space-between; width: 100%; cursor: pointer; text-align: left; }
+.ag-psel__trigger[aria-expanded="true"] { border-color: var(--border-secondary); }
+.ag-psel__trigger[aria-expanded="true"] svg { transform: rotate(180deg); }
+[data-ag-psel] { position: relative; }
+.ag-psel__menu { padding: 0; overflow: hidden; display: flex; flex-direction: column; max-height: none; }
+.ag-psel__menu[hidden] { display: none; }
+.ag-psel__top { display: flex; align-items: center; gap: var(--spacing-sm); padding: var(--spacing-sm); border-bottom: 1px solid var(--border-primary); }
+.ag-psel__search { flex: 1; }
+.ag-psel__search input { width: 100%; border: 0; background: transparent; outline: 0; font: inherit; }
+.ag-psel__list { max-height: 260px; overflow-y: auto; }
+.ag-psel__row { display: flex; align-items: center; gap: var(--spacing-sm); padding: var(--spacing-xs) var(--spacing-sm); cursor: pointer; }
+.ag-psel__row[hidden] { display: none; }
+.ag-psel__row:hover { background: var(--container-secondary, #f3f4f8); }
+.ag-psel__foot { display: flex; justify-content: space-between; align-items: center; padding: var(--spacing-xs) var(--spacing-sm); border-top: 1px solid var(--border-primary); }
+
+/* Settings dialog: lets the properties list and user menu open past its edge; the properties selector spans the full width */
+.rmx-overlay.ag-settings { overflow: visible; }
+.ag-settings .rmx-overlay__header { border-radius: var(--radius-sm) var(--radius-sm) 0 0; }
+.ag-settings .rmx-overlay__footer { border-radius: 0 0 var(--radius-sm) var(--radius-sm); }
+.ag-settings__props { display: block; }
+.ag-propsel [data-ag-psel] { width: 100%; }
+.ag-psel__menu { width: 100%; }
+.ag-settings__head { margin-bottom: var(--spacing-xxs); }
+.ag-udd { position: relative; }
+.ag-udd .rmx-menu { z-index: 900; }
+.ag-udd .rmx-menu[hidden] { display: none; }
+
+.ag-psel { width: 100%; }
+.ag-settings__card .ag-psel .ag-psel__menu { width: 100%; }
+.ag-psel__txt { display: flex; flex-direction: column; min-width: 0; }
+.ag-psel__role { color: var(--text-primary); }

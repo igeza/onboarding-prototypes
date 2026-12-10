@@ -1006,3 +1006,52 @@
   });
   rz.addEventListener('dblclick', () => setW(400));
 })();
+
+/* ---- multi-select dropdown (search, select all, count): Settings > Properties to Include, and Hand off > User ---- */
+(() => {
+  const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const box = (on, extra) => '<label class="rmx-check" data-checked="' + on + '" data-rmx-component="Checkbox"' + (extra || '') + '><span class="rmx-check__box"><svg class="rmx-icon rmx-icon--16"><use href="#check"></use></svg></span></label>';
+  /* opts: label (optional), names, selected (names ticked at the start), noun ("Properties" / "users"), onChange(selectedNames, all) */
+  function multi(opts) {
+    const wrap = document.createElement('div'); wrap.className = 'ag-psel';
+    wrap.innerHTML = '<div class="rmx-field" data-ag-psel data-rmx-component="Input Field">' + (opts.label ? '<span class="rmx-field__label">' + opts.label + '</span>' : '') +
+      '<button type="button" class="rmx-field__box ag-psel__trigger" aria-haspopup="listbox" aria-expanded="false"><span data-psel-value></span><svg class="rmx-icon"><use href="#keyboard-arrow-down"></use></svg></button>' +
+      '<div class="rmx-menu ag-psel__menu" hidden><div class="ag-psel__top">' + box(false, ' data-psel-all aria-label="Select all"') + '<div class="rmx-field__box ag-psel__search"><input type="text" placeholder="Search" aria-label="Search"></div></div>' +
+      '<div class="ag-psel__list" role="listbox">' + opts.names.map(x => { const n = Array.isArray(x) ? x[0] : x, role = Array.isArray(x) ? x[1] : ''; return '<div class="ag-psel__row" data-name="' + esc((n + ' ' + role).toLowerCase()) + '" data-who="' + esc(n) + '">' + box(!opts.selected || opts.selected.includes(n), ' data-psel-item') + '<span class="ag-psel__txt"><span class="rmx-type-paragraph-m-regular">' + esc(n) + '</span>' + (role ? '<span class="ag-psel__role rmx-type-label-s-regular">' + esc(role) + '</span>' : '') + '</span></div>'; }).join('') + '</div>' +
+      '<div class="ag-psel__foot rmx-type-paragraph-s-regular"><span data-psel-count></span><button type="button" class="ag-link" data-psel-clear>clear</button></div></div></div>';
+    const root = wrap.firstElementChild, trig = root.querySelector('.ag-psel__trigger'), menu = root.querySelector('.ag-psel__menu'), all = root.querySelector('[data-psel-all]'), search = root.querySelector('input');
+    const items = () => [...root.querySelectorAll('[data-psel-item]')], on = () => items().filter(i => i.dataset.checked === 'true'), nameOf = i => i.parentElement.dataset.who;
+    const sync = () => {
+      const sel = on(), n = sel.length, t = items().length;
+      root.querySelector('[data-psel-value]').textContent = n === t ? 'All selected' : n === 0 ? 'None selected' : n === 1 ? nameOf(sel[0]) : n + ' ' + (opts.noun || 'selected').toLowerCase();
+      root.querySelector('[data-psel-count]').textContent = n + ' selected'; all.dataset.checked = String(n === t);
+      if (opts.onChange) opts.onChange(sel.map(nameOf), n === t);
+    };
+    const setAll = v => { items().forEach(i => { i.dataset.checked = String(v); }); sync(); };
+    const open = v => {
+      menu.hidden = !v; trig.setAttribute('aria-expanded', String(v));
+      if (!v) return;
+      /* stay on screen: open downward if it fits, else upward, and shrink the list to the room there is */
+      const r = trig.getBoundingClientRect(), below = window.innerHeight - r.bottom - 12, above = r.top - 12, up = below < 220 && above > below, room = up ? above : below;
+      menu.style.top = up ? 'auto' : ''; menu.style.bottom = up ? 'calc(100% + 4px)' : '';
+      root.querySelector('.ag-psel__list').style.maxHeight = Math.max(96, Math.min(260, room - 104)) + 'px';
+      search.focus({ preventScroll: true });
+    };
+    trig.addEventListener('click', e => { e.stopPropagation(); open(menu.hidden); });
+    document.addEventListener('click', e => { if (!root.contains(e.target)) open(false); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') open(false); });
+    root.addEventListener('rmx:change', e => { if (e.target.closest('[data-psel-all]')) setAll(e.detail.checked); else sync(); });   /* the shared checkbox script flips data-checked first */
+    root.querySelector('[data-psel-clear]').addEventListener('click', () => setAll(false));
+    search.addEventListener('input', () => { const q = search.value.trim().toLowerCase(); root.querySelectorAll('.ag-psel__row').forEach(r => { r.hidden = !r.dataset.name.includes(q); }); });
+    root.querySelectorAll('.ag-psel__row').forEach(r => r.addEventListener('click', e => { if (!e.target.closest('label.rmx-check')) r.querySelector('label.rmx-check').click(); }));
+    sync(); return wrap;
+  }
+
+  const host = document.querySelector('.ag-settings__props'), headLabel = document.querySelector('.ag-head__props');
+  if (host) {
+    const NAMES = ['1127 Blackwell', '1700 Bradford House', '410-415 Southblock', '5273 Sunrise View Circle', '720 2nd St.', 'Alaska', 'Birchwood Commons', 'Cedar Ridge Apartments', 'Dogwood Flats', 'Elm Street Lofts', 'Fairview Terrace', 'Garden Court', 'Harbor Point', 'Ironwood Villas', 'Juniper Place', 'Kingsley Manor', 'Lakeshore Towers', 'Maple Grove', 'North Park Residences', 'Oak Hollow', 'Pinecrest', 'Quarry Hill', 'Riverbend', 'Sycamore Square'];
+    host.classList.add('ag-propsel'); host.innerHTML = '';
+    host.appendChild(multi({ label: 'Properties to Include', names: NAMES, noun: 'Properties', onChange: (sel, all) => { if (headLabel) headLabel.textContent = all ? 'All Properties' : sel.length === 1 ? sel[0] : sel.length === 0 ? 'No Properties' : sel.length + ' Properties'; } }));
+  }
+  document.querySelectorAll('.ag-udd').forEach(u => u.replaceWith(multi({ names: [['Jordan Lee', 'Property Manager'], ['Priya Shah', 'Regional Manager'], ['Marcus Reed', 'Leasing Agent'], ['Elena Torres', 'Maintenance Supervisor'], ['Sam Okafor', 'Accounting']], selected: ['Jordan Lee'], noun: 'users' })));
+})();
