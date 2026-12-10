@@ -153,8 +153,8 @@
 
   /* ---- add a step to the bottom of an Onboarding node: click it in the palette, or drag it onto a node ---- */
   const SUBS = { 'Account Information': 'Name, phone, email, and mailing address', 'Payment Setup': 'Save a payment method and setup autopay', 'Make a Payment': 'Based on property payment policies', 'Renters Insurance': 'Allow enrollment in master policy', 'Form': 'Pet Addendum', 'File Upload': 'New File' };
-  /* the first four can be added once per RMR step; Form and File Upload as many times as needed */
-  const SINGLE = new Set(['Account Information', 'Payment Setup', 'Make a Payment', 'Renters Insurance']);
+  /* every step type can be added once per RMR step (and once per group of RMR steps sent together) */
+  const SINGLE = new Set(['Account Information', 'Payment Setup', 'Make a Payment', 'Renters Insurance', 'Form', 'File Upload']);
   /* the once-only steps are once per onboarding group: RMR steps sent together share one Account Information, one Payment Setup, and so on */
   const groupNodes = node => { const g = groupOf.get(node.dataset.node); return g ? $$('.ag-node[data-ag-onb]').filter(n => groupOf.get(n.dataset.node) === g) : [node]; };
   const hasType = (node, t, except) => groupNodes(node).some(n => $$('.ag-step', n).some(x => x !== except && x.dataset.stype === t));
@@ -228,10 +228,10 @@
   const LIBNODES = {
     Trigger: { cls: 'trigger', icon: 'schedule', tag: 'Trigger', text: 'When onboarding is started' },
     Condition: { cls: 'condition', icon: 'call-split', tag: 'Conditions', text: 'If record status is Active' },
-    Action: { cls: 'notify ag-node--action', tagcls: 'action', icon: 'bolt', tag: 'Action', text: 'Notify the PM that onboarding was completed' },
-    Notify: { cls: 'notify', icon: 'campaign-outline', tag: 'Action', text: 'Notify the PM that onboarding was completed' },
+    Action: { cls: 'notify', icon: 'bolt', tag: 'Notify', text: 'Notify the PM that onboarding was completed' },
+    Notify: { cls: 'notify', icon: 'campaign-outline', tag: 'Notify', text: 'Notify the PM that onboarding was completed' },
     Wait: { cls: 'wait', icon: 'pause-circle', tag: 'Wait', text: 'Wait 7 days' },
-    RMR: { cls: 'onboarding', icon: 'onboarding-mark', tag: 'Action', text: 'Send New Onboarding' }
+    RMR: { cls: 'onboarding', icon: 'onboarding-mark', tag: 'Send to RMR', text: 'Send New Onboarding' }
   };
   function insertAfterNode(S, N) {
     const sid = S.dataset.node, nid = N.dataset.node, cx = box(S).cx;
@@ -248,7 +248,7 @@
     edges.push({ a: sid, b: nid, loop: false });                                    /* …and S connects to it */
   }
   function addNode(type) {
-    const d = LIBNODES[type]; if (!d) return;
+    const d = LIBNODES[type]; if (!d || (type === 'Trigger' && hasTrigger())) return;
     const id = 'x' + (++nodeSeq), el = document.createElement('div');
     el.className = 'ag-node ag-node--' + d.cls; el.dataset.node = id;
     if (d.cls.indexOf('wait') === 0) { el.dataset.waitN = '7'; el.dataset.waitUnit = 'days'; }
@@ -273,16 +273,20 @@
   function convertToRmr(node) {
     const d = LIBNODES.RMR, el = document.createElement('div');
     el.className = 'ag-node ag-node--onboarding' + (node.classList.contains('ag-node--side') ? ' ag-node--side' : ''); el.dataset.node = node.dataset.node; el.setAttribute('data-ag-onb', ''); el.style.cssText = node.style.cssText;
-    el.innerHTML = '<div class="ag-node__tagrow">' + ic(d.icon, '') + '<span class="ag-tag ag-tag--onboarding rmx-type-label-s-medium">Action</span><button type="button" class="ag-chev" aria-label="Collapse or expand" data-ag-chev>' + ic('keyboard-arrow-down') + '</button></div><div class="ag-node__titles"><span class="ag-node__text rmx-type-paragraph-s-semibold">' + d.text + '</span><span class="ag-node__sub rmx-type-label-s-regular">To rmResident Portal</span></div><div class="ag-node__steps"></div>';
+    el.innerHTML = '<div class="ag-node__tagrow">' + ic(d.icon, '') + '<span class="ag-tag ag-tag--onboarding rmx-type-label-s-medium">Send to RMR</span><button type="button" class="ag-chev" aria-label="Collapse or expand" data-ag-chev>' + ic('keyboard-arrow-down') + '</button></div><div class="ag-node__titles"><span class="ag-node__text rmx-type-paragraph-s-semibold">' + d.text + '</span><span class="ag-node__sub rmx-type-label-s-regular">To rmResident Portal</span></div><div class="ag-node__steps"></div>';
     node.replaceWith(el); autoGroup(el); refreshGroupUI(); draw(); el.click();
   }
   function convertToNotify(node) {
     const id = node.dataset.node, g = groupOf.get(id); if (g) { groupOf.delete(id); if (membersOf(g).length < 2) membersOf(g).forEach(i => groupOf.delete(i)); }
     const el = document.createElement('div'); el.className = 'ag-node ag-node--notify' + (node.classList.contains('ag-node--side') ? ' ag-node--side' : ''); el.dataset.node = id; el.style.cssText = node.style.cssText;
-    el.innerHTML = '<div class="ag-node__tagrow">' + ic('campaign-outline', '') + '<span class="ag-tag ag-tag--notify rmx-type-label-s-medium">Action</span></div><span class="ag-node__text rmx-type-paragraph-s-semibold"></span>';
+    el.innerHTML = '<div class="ag-node__tagrow">' + ic('campaign-outline', '') + '<span class="ag-tag ag-tag--notify rmx-type-label-s-medium">Notify</span></div><span class="ag-node__text rmx-type-paragraph-s-semibold"></span>';
     node.replaceWith(el); $('.ag-node__text', el).textContent = notifyLabel(notifySet(el), peopleOf(el)); refreshGroupUI(); draw(); el.click();
   }
-  document.addEventListener('click', e => { const b = e.target.closest('[data-lib-add]'); if (b) addNode(b.dataset.libAdd); });
+  /* a workflow has one trigger: the Trigger tool is disabled while there is one on the canvas */
+  const hasTrigger = () => !!$('.ag-node--trigger');
+  const syncTriggerTool = () => { const on = hasTrigger(); $$('[data-lib-add="Trigger"]').forEach(b => { b.disabled = on; b.draggable = !on; b.title = on ? 'A workflow can have only one trigger' : ''; }); };
+  new MutationObserver(syncTriggerTool).observe($('[data-ag-flow]'), { childList: true, subtree: true }); syncTriggerTool();
+  document.addEventListener('click', e => { const b = e.target.closest('[data-lib-add]'); if (b && !(b.dataset.libAdd === 'Trigger' && hasTrigger())) addNode(b.dataset.libAdd); });
   document.addEventListener('dragstart', e => { const b = e.target.closest && e.target.closest('[data-lib-add]'); if (b) { libDrag = b.dataset.libAdd; e.dataTransfer.setData('text/plain', 'lib:' + libDrag); e.dataTransfer.effectAllowed = 'copy'; } });
   document.addEventListener('dragend', () => { libDrag = null; });
   canvas.addEventListener('dragover', e => { if (libDrag) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } });
@@ -513,7 +517,7 @@
   function renderOnbPane(node) {
     const id = node.dataset.node, name = labelOf(id), st = node.dataset.steptype || 'Onboarding', isForm = st === 'Form', isNote = st === 'Notification', form = node.dataset.form || 'Pet Addendum';
     /* Onboarding: a list of steps. Form: one form, with the same settings as the Form step (name, which form, required) */
-    paneOnb.innerHTML = headHtml('onboarding-mark', 'onb', 'Action', name, delAttr(node)) +
+    paneOnb.innerHTML = headHtml('onboarding-mark', 'onb', 'Send to RMR', name, delAttr(node)) +
       '<div class="ag-sec"><div class="ag-sec__head rmx-type-paragraph-s-semibold">Settings</div><div class="ag-sec__body">' + dd('Action Type', 'Send to RMR', ['Notify', 'Send to RMR'], 'acttype') + dd('Step Type', st, ['Onboarding', 'Form', 'Notification'], 'steptype') +
       '<div class="rmx-field" data-rmx-component="Input Field"><span class="rmx-field__label">' + (isForm || isNote ? 'Step Name *' : 'Onboarding Name') + '</span><div class="rmx-field__box"><input type="text" data-k="onb-name" value="' + esc(name) + '" aria-label="' + (isForm || isNote ? 'Step Name' : 'Onboarding Name') + '"></div></div>' +
       (isNote ? '<div class="rmx-field" data-rmx-component="Text Box"><span class="rmx-field__label">Message</span><div class="rmx-field__box ag-textarea ag-textarea--lg"><textarea data-k="rmr-msg" aria-label="Message" placeholder="Write the message to send to the prospect">' + esc(node.dataset.msg != null ? node.dataset.msg : DEFMSG) + '</textarea></div></div>' : '') +
@@ -709,7 +713,7 @@
 '</div></div>';   /* Scheduled Time is hidden for now */
   function renderNotify(node) {
     curNote = node; const set = notifySet(node);
-    paneNote.innerHTML = headHtml('bolt', 'note', 'Action', $('.ag-node__text', node).textContent.trim(), delAttr(node)) +
+    paneNote.innerHTML = headHtml('bolt', 'note', 'Notify', $('.ag-node__text', node).textContent.trim(), delAttr(node)) +
       '<div class="ag-sec"><div class="ag-sec__head rmx-type-paragraph-s-semibold">Settings</div><div class="ag-sec__body">' + dd('Action Type', 'Notify', ['Notify', 'Send to RMR'], 'acttype') + '<div class="ag-methods"><span class="rmx-field__label">Send by</span>' + chk('use-email', 'Email', emailOn(node)) + chk('use-text', 'Text', textOn(node)) + '</div></div></div>' +
       (emailOn(node) ? emailCard(node) : '') + (textOn(node) ? textCard(node) : '') +
       (edges.some(e => e.a === node.dataset.node && isBack(e)) ? '<div class="ag-sec"><div class="ag-sec__body"><div class="rmx-field" data-rmx-component="Input Field"><span class="rmx-field__label">Repeat up to (times)</span><div class="rmx-field__box"><input type="number" min="1" data-k="note-max" value="' + esc(node.dataset.max || '') + '" placeholder="No limit" aria-label="Repeat up to"></div><span class="ag-after__hint rmx-type-label-s-regular">Each repeat waits, then checks again. After the last one the workflow stops.</span></div></div></div>' : '') +

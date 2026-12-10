@@ -430,19 +430,13 @@ body.ag-resizing { cursor: col-resize; user-select: none; }
 .ag-then__chip { position: static; transform: none; text-align: center; }
 .ag-after__hint { margin: var(--spacing-xs) 0 0; color: var(--text-disabled); }
 
-/* Action stays blue; Wait is teal (Out of the box frame) */
-.ag-node--action { background: #eaf5fc; border-color: #cedbe7; }
-.ag-node--action.is-selected { border-color: var(--ag-action); }
-.ag-node--action .ag-node__tagrow > svg { color: var(--ag-action); }
-.ag-tag--action { background: var(--ag-action); }
+/* Notify is always orange and Send to RMR always navy; Wait is teal */
 .ag-node--wait { background: var(--ag-wait-bg); border-color: var(--ag-wait-line); width: 214px; cursor: pointer; }
 .ag-node--wait.is-selected { border-color: var(--ag-wait); }
 .ag-node--wait .ag-node__tagrow > svg { color: var(--ag-wait); }
 .ag-tag--wait { background: var(--ag-wait); }
 .ag-insp__ico--wait { color: var(--ag-wait); }
 .ag-insp__head--wait { --tone: var(--ag-wait); --tone-bg: var(--ag-wait-bg); --tone-line: var(--ag-wait-line); }
-.ag-insp__head--note { --tone: var(--ag-action); --tone-bg: #eaf5fc; --tone-line: #cedbe7; }
-.ag-insp__ico--note { color: var(--ag-action); }
 .ag-when { display: flex; align-items: center; gap: var(--spacing-xs); }
 .ag-when .ag-after { flex: 1; }
 
@@ -558,3 +552,6 @@ body.ag-resizing { cursor: col-resize; user-select: none; }
 .ag-methods { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--spacing-lg, 24px); }
 .ag-methods > .rmx-field__label { flex: 0 0 100%; }
 .ag-methods .ag-check { margin-top: 0; }
+
+.ag-lib__item:disabled { opacity: .45; cursor: not-allowed; }
+.ag-lib__item:disabled:hover { background: none; }
