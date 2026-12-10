@@ -555,5 +555,6 @@ body.ag-resizing { cursor: col-resize; user-select: none; }
 
 [data-ag-mount="text"] + .ag-check { margin-top: calc(-1 * var(--spacing-md)); }   /* sits right under the Send text to field */
 
-.ag-methods { display: flex; flex-direction: column; }
+.ag-methods { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--spacing-lg, 24px); }
+.ag-methods > .rmx-field__label { flex: 0 0 100%; }
 .ag-methods .ag-check { margin-top: 0; }
