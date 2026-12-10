@@ -498,5 +498,6 @@ body.ag-resizing { cursor: col-resize; user-select: none; }
 .ag-then__chip.ag-edgelabel--exit svg { width: 14px; height: 14px; }
 .ag-then__chip[data-exit="met"] svg { width: 16px; height: 16px; }
 
-.ag-node__sub { display: block; margin-top: 2px; color: var(--text-disabled); }
-.ag-node__sub { margin-top: -5px; }   /* sits right under the question (the card has a 6px gap) */
+.ag-node--condition > .ag-node__sub { display: block; margin-top: -5px; }   /* the wait-before-checking subtitle sits right under the question (the card has a 6px gap) */
+/* card title and subtitle sit tight; the steps below get more room than that */
+.ag-node__titles { gap: 0; margin-bottom: var(--spacing-xxs); }
