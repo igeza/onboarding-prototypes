@@ -214,7 +214,7 @@
     const id = node.dataset.node, g = groupOf.get(id);
     for (let i = edges.length - 1; i >= 0; i--) if (edges[i].a === id || edges[i].b === id) edges.splice(i, 1);
     groupOf.delete(id); if (g && membersOf(g).length < 2) membersOf(g).forEach(i => groupOf.delete(i));
-    condState.delete(node); noteState.delete(node); notePeople.delete(node); noteMsg.delete(node);
+    condState.delete(node); noteState.delete(node); notePeople.delete(node); noteMsg.delete(node); emailTo.delete(node); textTo.delete(node); useEmail.delete(node); useText.delete(node);
     let parent = node.parentElement; node.remove();
     while (parent && parent.matches('.ag-col, .ag-col__cond, .ag-row, .ag-ins') && !parent.hasAttribute('data-ag-extra') && !parent.children.length) { const up = parent.parentElement; parent.remove(); parent = up; }
     if (curOnb === node) curOnb = $('[data-ag-onb]');
@@ -685,18 +685,46 @@
     const who = names.length === 0 ? 'no one' : names.length === 1 ? names[0] : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1];
     return 'Notify ' + who + ' that onboarding was completed';
   }
-  function renderNotify(node) {
-    curNote = node; const set = notifySet(node);
-    paneNote.innerHTML = headHtml('bolt', 'note', 'Action', $('.ag-node__text', node).textContent.trim(), delAttr(node)) +
-      '<div class="ag-sec"><div class="ag-sec__head rmx-type-paragraph-s-semibold">Settings</div><div class="ag-sec__body">' + dd('Action Type', 'Notify', ['Notify', 'Send to RMR'], 'acttype') + dd('Who to notify', whoCur(node), WHO.map(w => w[0]).concat(PEOPLE.map(p => p[0])), 'who') +
-            '<div class="rmx-field" data-rmx-component="Text Box"><div class="ag-fieldhead"><span class="rmx-field__label">Message</span>' +
+  /* who gets an email and who gets a text: two multi-selects, the same component as Settings */
+  let curSel = {};
+  const useEmail = new Map(), useText = new Map(), emailOn = n => useEmail.get(n) !== false, textOn = n => useText.get(n) === true;   /* the method boxes under Action Type: email on, text off to start */
+  const noteSubj = new Map(), noteText = new Map(), noteMode = new Map(), noteTime = new Map(), emailTo = new Map(), textTo = new Map();
+  const toOf = (map, node) => { if (!map.has(node)) map.set(node, map === emailTo ? new Set([...notifySet(node), ...peopleOf(node)]) : new Set()); return map.get(node); };
+  const sameTo = node => { const a = toOf(emailTo, node), b = toOf(textTo, node); return a.size > 0 && a.size === b.size && [...a].every(x => b.has(x)); };
+  const everyone = () => WHO.map(w => [w[0], '']).concat(PEOPLE);
+  const syncRecips = node => { const all = new Set([...(emailOn(node) ? toOf(emailTo, node) : []), ...(textOn(node) ? toOf(textTo, node) : [])]); noteState.set(node, new Set(WHO.map(w => w[0]).filter(n => all.has(n)))); notePeople.set(node, PEOPLE.map(x => x[0]).filter(n => all.has(n))); };
+  const emailCard = node => {
+    const mode = noteMode.get(node) || 'Plain Text', msg = noteMsg.get(node) != null ? noteMsg.get(node) : TPLS[0][1];
+    return '<div class="ag-sec"><div class="ag-sec__head rmx-type-paragraph-s-semibold">Email</div><div class="ag-sec__body">' +
+      '<div data-ag-mount="email"></div>' +
+      '<div class="rmx-field" data-rmx-component="Input Field"><span class="rmx-field__label">Subject</span><div class="rmx-field__box"><input type="text" data-k="note-subj" aria-label="Subject" value="' + esc(noteSubj.get(node) != null ? noteSubj.get(node) : 'Onboarding completed for [Prospect]') + '"></div></div>' +
+      '<div class="rmx-field" data-rmx-component="Text Box"><div class="ag-fieldhead"><span class="rmx-field__label">Email Body</span><div class="ag-modes" role="group" aria-label="Email body">' + ['Plain Text', 'Template'].map(m => '<button type="button" class="ag-mode' + (m === mode ? ' is-on' : '') + '" data-mode="' + m + '">' + m + '</button>').join('') + '</div>' +
       '<div class="ag-tpl" data-ag-tpl><button type="button" class="ag-iconbtn" aria-label="Choose a message template" aria-haspopup="menu" data-ag-tpl-btn>' + ic('menu') + '</button>' +
       '<div class="rmx-menu rmx-menu--list ag-tpl__menu" role="menu" data-ag-tpl-menu hidden><div class="ag-tpl__head rmx-type-label-s-regular">Message templates</div>' +
       TPLS.map((t, i) => '<button type="button" role="menuitem" data-tpl="' + i + '">' + esc(t[0]) + '</button>').join('') + '</div></div></div>' +
-      '<div class="rmx-field__box ag-textarea ag-textarea--lg"><textarea data-k="note-msg" aria-label="Message" placeholder="Write the message to send">' + esc(noteMsg.get(node) != null ? noteMsg.get(node) : TPLS[0][1]) + '</textarea></div></div></div></div>' +
+      '<div class="rmx-field__box ag-textarea ag-textarea--lg"><textarea data-k="note-msg" aria-label="Email Body" placeholder="Write the message to send"' + (mode === 'Template' ? ' readonly' : '') + '>' + esc(msg) + '</textarea></div></div></div></div>';
+  };
+  const textCard = node => '<div class="ag-sec"><div class="ag-sec__head rmx-type-paragraph-s-semibold">Text</div><div class="ag-sec__body">' + '<div data-ag-mount="text"></div>' + (emailOn(node) ? chk('text-same', 'Same recipients as email', sameTo(node)) : '') +
+    '<div class="rmx-field" data-rmx-component="Text Box"><span class="rmx-field__label">Text Message</span><div class="rmx-field__box ag-textarea"><textarea data-k="note-text" aria-label="Text Message" placeholder="Write the text to send">' + esc(noteText.get(node) != null ? noteText.get(node) : '[Prospect] has completed onboarding for [Unit].') + '</textarea></div></div>' +
+'</div></div>';   /* Scheduled Time is hidden for now */
+  function renderNotify(node) {
+    curNote = node; const set = notifySet(node);
+    paneNote.innerHTML = headHtml('bolt', 'note', 'Action', $('.ag-node__text', node).textContent.trim(), delAttr(node)) +
+      '<div class="ag-sec"><div class="ag-sec__head rmx-type-paragraph-s-semibold">Settings</div><div class="ag-sec__body">' + dd('Action Type', 'Notify', ['Notify', 'Send to RMR'], 'acttype') + '<div class="ag-methods"><span class="rmx-field__label">Send by</span>' + chk('use-email', 'Email', emailOn(node)) + chk('use-text', 'Text', textOn(node)) + '</div></div></div>' +
+      (emailOn(node) ? emailCard(node) : '') + (textOn(node) ? textCard(node) : '') +
       (edges.some(e => e.a === node.dataset.node && isBack(e)) ? '<div class="ag-sec"><div class="ag-sec__body"><div class="rmx-field" data-rmx-component="Input Field"><span class="rmx-field__label">Repeat up to (times)</span><div class="rmx-field__box"><input type="number" min="1" data-k="note-max" value="' + esc(node.dataset.max || '') + '" placeholder="No limit" aria-label="Repeat up to"></div><span class="ag-after__hint rmx-type-label-s-regular">Each repeat waits, then checks again. After the last one the workflow stops.</span></div></div></div>' : '') +
       '<div class="ag-sec" data-ag-connsec></div>';
     renderConns(node, $('[data-ag-connsec]', paneNote));
+    curSel = {};
+    [['email', emailTo, 'Send email to'], ['text', textTo, 'Send text to']].forEach(([k, map, label]) => {
+      const host = $('[data-ag-mount="' + k + '"]', paneNote); if (!host || !window.agMulti) return;
+      curSel[k] = window.agMulti({ label, names: everyone(), selected: [...toOf(map, node)], noun: 'recipients', onChange: names => {
+        map.set(node, new Set(names)); syncRecips(node);
+        const c = $('[data-k="text-same"]', paneNote); if (c) c.dataset.checked = String(sameTo(node));   /* ticked only while the two lists match */
+        const text = whoText(node); $('.ag-node__text', node).textContent = text; $('.ag-insp__title', paneNote).textContent = text; draw();
+      } });
+      host.appendChild(curSel[k]);
+    });
   }
   /* who to notify: one dropdown of roles and people */
   const whoCur = node => { const pp = peopleOf(node); return pp.length ? pp[0] : ([...notifySet(node)][0] || WHO[0][0]); };
@@ -710,12 +738,23 @@
     if (o) {
       const d = o.closest('[data-ag-dd]'), v = o.dataset.value; $('[data-ag-value]', d).textContent = v; closeAll();
       if (d.dataset.k === 'acttype' && v === 'Send to RMR') { convertToRmr(curNote); return; }
-      if (d.dataset.k === 'who') {
-        if (WHO.some(w => w[0] === v)) { noteState.set(curNote, new Set([v])); notePeople.set(curNote, []); } else { noteState.set(curNote, new Set()); notePeople.set(curNote, [v]); }
-        const text = whoText(curNote); $('.ag-node__text', curNote).textContent = text; $('.ag-insp__title', paneNote).textContent = text; draw();
-      }
     }
   });
+  paneNote.addEventListener('click', e => {
+    if (!curNote) return;
+    const md = e.target.closest('[data-mode]');
+    if (md) { noteMode.set(curNote, md.dataset.mode); renderNotify(curNote); }
+  });
+  paneNote.addEventListener('rmx:change', e => {
+    const m = e.target.closest && e.target.closest('[data-k="use-email"], [data-k="use-text"]');
+    if (m && curNote) { (m.dataset.k === 'use-email' ? useEmail : useText).set(curNote, e.detail.checked); syncRecips(curNote); const text = whoText(curNote); $('.ag-node__text', curNote).textContent = text; draw(); renderNotify(curNote); return; }
+  });
+  paneNote.addEventListener('rmx:change', e => {
+    const c = e.target.closest && e.target.closest('[data-k="text-same"]'); if (!c || !curNote || !e.detail.checked) return;
+    const names = [...toOf(emailTo, curNote)]; textTo.set(curNote, new Set(names)); if (curSel.text) curSel.text.setSelected(names);   /* prefill the text list from the email list; it stays editable */
+    syncRecips(curNote); const text = whoText(curNote); $('.ag-node__text', curNote).textContent = text; $('.ag-insp__title', paneNote).textContent = text; draw();
+  });
+  paneNote.addEventListener('input', e => { const k = e.target.dataset.k; if (!curNote) return; if (k === 'note-subj') noteSubj.set(curNote, e.target.value); if (k === 'note-text') noteText.set(curNote, e.target.value); if (k === 'note-time') noteTime.set(curNote, e.target.value); });
   document.addEventListener('click', e => { if (!e.target.closest('[data-ag-dd]')) $$('[data-ag-menu]', paneNote).forEach(m => { if (!m.closest('[data-ag-connsec]')) { m.hidden = true; m.closest('[data-ag-dd]').dataset.open = 'false'; } }); });
 
   /* message templates: picking one fills the message field */
@@ -1021,12 +1060,12 @@
       '<div class="ag-psel__foot rmx-type-paragraph-s-regular"><span data-psel-count></span><button type="button" class="ag-link" data-psel-clear>clear</button></div></div></div>';
     const root = wrap.firstElementChild, trig = root.querySelector('.ag-psel__trigger'), menu = root.querySelector('.ag-psel__menu'), all = root.querySelector('[data-psel-all]'), search = root.querySelector('input');
     const items = () => [...root.querySelectorAll('[data-psel-item]')], on = () => items().filter(i => i.dataset.checked === 'true'), nameOf = i => i.parentElement.dataset.who;
-    const sync = () => {
+    const sync = silent => {
       const sel = on(), n = sel.length, t = items().length;
       root.querySelector('[data-psel-value]').textContent = n === t ? 'All selected' : n === 0 ? 'None selected' : n === 1 ? nameOf(sel[0]) : n + ' ' + (opts.noun || 'selected').toLowerCase();
       root.querySelector('[data-psel-count]').textContent = n + ' selected'; all.dataset.checked = String(n === t);
       const ao = root.querySelector('[data-psel-allopt]'); if (ao) ao.dataset.checked = String(n === t);   /* the all-properties option is on exactly when every property is */
-      if (opts.onChange) opts.onChange(sel.map(nameOf), n === t);
+      if (opts.onChange && !silent) opts.onChange(sel.map(nameOf), n === t);
     };
     const setAll = v => { items().forEach(i => { i.dataset.checked = String(v); }); sync(); };
     const open = v => {
@@ -1045,6 +1084,7 @@
     root.querySelector('[data-psel-clear]').addEventListener('click', () => setAll(false));
     search.addEventListener('input', () => { const q = search.value.trim().toLowerCase(); root.querySelectorAll('.ag-psel__row').forEach(r => { r.hidden = !r.dataset.name.includes(q); }); });
     root.querySelectorAll('.ag-psel__row').forEach(r => r.addEventListener('click', e => { if (!e.target.closest('label.rmx-check')) r.querySelector('label.rmx-check').click(); }));
+    wrap.setSelected = names => { items().forEach(i => { i.dataset.checked = String(names.includes(nameOf(i))); }); sync(true); };
     sync(); return wrap;
   }
 
@@ -1054,5 +1094,6 @@
     host.classList.add('ag-propsel'); host.innerHTML = '';
     host.appendChild(multi({ label: 'Properties to Include', allOption: '***All Properties', names: NAMES, noun: 'Properties', onChange: (sel, all) => { if (headLabel) headLabel.textContent = all ? 'All Properties' : sel.length === 1 ? sel[0] : sel.length === 0 ? 'No Properties' : sel.length + ' Properties'; } }));
   }
+  window.agMulti = multi;
   document.querySelectorAll('.ag-udd').forEach(u => u.replaceWith(multi({ names: [['Jordan Lee', 'Property Manager'], ['Priya Shah', 'Regional Manager'], ['Marcus Reed', 'Leasing Agent'], ['Elena Torres', 'Maintenance Supervisor'], ['Sam Okafor', 'Accounting']], selected: ['Jordan Lee'], noun: 'users' })));
 })();
