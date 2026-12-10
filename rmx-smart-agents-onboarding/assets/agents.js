@@ -76,8 +76,33 @@
     plusMenu.hidden = true; plus.hidden = !sel || sel.classList.contains('ag-node--notify'); if (plus.hidden) return;   /* Notify ends a path, so nothing hangs off it */
     const B = box(sel); plus.style.left = B.cx + 'px'; plus.style.top = B.b + 'px'; plus.dataset.for = sel.dataset.node; plus.setAttribute('aria-expanded', 'false');
   }
+  /* drag from the plus onto another step to connect to it (a plain click still opens the list) */
+  let plusDragged = false;
+  plus.addEventListener('pointerdown', e => {
+    if (e.button !== 0) return;
+    const id = plus.dataset.for, sx = e.clientX, sy = e.clientY, linked = new Set(edges.filter(f => f.a === id).map(f => f.b)); linked.add(id);
+    let line = null, over = null, moved = false;
+    const scale = () => z / 100, st = () => stage.getBoundingClientRect();
+    const nodeAt = (x, y) => { const n = document.elementFromPoint(x, y), t = n && n.closest && n.closest('.ag-node[data-node]'); return t && !linked.has(t.dataset.node) ? t : null; };
+    const move = ev => {
+      if (!moved && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 5) return;
+      if (!moved) { moved = true; plusMenu.hidden = true; document.body.classList.add('is-connecting'); line = document.createElementNS('http://www.w3.org/2000/svg', 'path'); line.setAttribute('class', 'ag-dragpath'); svg.appendChild(line); }
+      const r = st(), x0 = parseFloat(plus.style.left), y0 = parseFloat(plus.style.top), x1 = (ev.clientX - r.left) / scale(), y1 = (ev.clientY - r.top) / scale();
+      line.setAttribute('d', 'M' + x0 + ' ' + y0 + 'L' + x1 + ' ' + y1);
+      const t = nodeAt(ev.clientX, ev.clientY); if (t !== over) { if (over) over.classList.remove('is-droptarget'); over = t; if (over) over.classList.add('is-droptarget'); }
+    };
+    const up = ev => {
+      document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up); document.removeEventListener('pointercancel', up);
+      document.body.classList.remove('is-connecting'); if (line) line.remove(); if (over) over.classList.remove('is-droptarget');
+      if (!moved) return;
+      plusDragged = true; setTimeout(() => { plusDragged = false; }, 0);
+      const t = ev.type === 'pointerup' ? nodeAt(ev.clientX, ev.clientY) : null;
+      if (t) { edges.push({ a: id, b: t.dataset.node, loop: false, hidden: false, label: '' }); draw(); N(id).click(); }
+    };
+    document.addEventListener('pointermove', move); document.addEventListener('pointerup', up); document.addEventListener('pointercancel', up);
+  });
   plus.addEventListener('click', e => {
-    e.stopPropagation(); if (!plusMenu.hidden) { plusMenu.hidden = true; plus.setAttribute('aria-expanded', 'false'); return; }
+    e.stopPropagation(); if (plusDragged) return; if (!plusMenu.hidden) { plusMenu.hidden = true; plus.setAttribute('aria-expanded', 'false'); return; }
     const id = plus.dataset.for, linked = new Set(edges.filter(f => f.a === id).map(f => f.b)); linked.add(id);
     const opts = $$('.ag-node[data-node]').map(n => n.dataset.node).filter(i => !linked.has(i));
     plusMenu.innerHTML = '<div class="ag-tpl__head rmx-type-label-s-regular">Connect to</div>' + (opts.length ? opts.map(o => '<button type="button" role="menuitem" data-to="' + o + '">' + esc(nodeName(o)) + '</button>').join('') : '<div class="ag-tpl__head rmx-type-label-s-regular">Nothing left to connect to</div>');
@@ -698,19 +723,22 @@
   const sameTo = node => { const a = toOf(emailTo, node), b = toOf(textTo, node); return a.size > 0 && a.size === b.size && [...a].every(x => b.has(x)); };
   const everyone = () => WHO.map(w => [w[0], '']).concat(PEOPLE);
   const syncRecips = node => { const all = new Set([...(emailOn(node) ? toOf(emailTo, node) : []), ...(textOn(node) ? toOf(textTo, node) : [])]); noteState.set(node, new Set(WHO.map(w => w[0]).filter(n => all.has(n)))); notePeople.set(node, PEOPLE.map(x => x[0]).filter(n => all.has(n))); };
+  const SB_FIELDS = ['Prospect', 'Unit', 'Property', 'Move-in Date', 'Onboarding Status', 'Due Date'];
+  const SB_DEFAULTS = { 'note-subj': 'Onboarding completed for [Prospect]', 'note-msg': '[Prospect] has completed all onboarding steps for [Unit]', 'note-text': '[Prospect] has completed onboarding for [Unit].' };
+  const sbMenu = (target, label) => '<div class="ag-tpl" data-sb><button type="button" class="ag-iconbtn" aria-label="' + label + ' options" aria-haspopup="menu" data-sb-btn>' + ic('menu') + '</button>' +
+    '<div class="rmx-menu rmx-menu--list ag-tpl__menu" role="menu" data-sb-menu data-sb-target="' + target + '" hidden>' +
+    '<button type="button" role="menuitem" data-value="builder" data-sb-builder>Script Builder</button><button type="button" role="menuitem" data-value="restore" data-sb-restore>Restore Default</button></div></div>';
   const emailCard = node => {
     const mode = noteMode.get(node) || 'Plain Text', msg = noteMsg.get(node) != null ? noteMsg.get(node) : TPLS[0][1];
     return '<div class="ag-sec"><div class="ag-sec__head rmx-type-paragraph-s-semibold">Email</div><div class="ag-sec__body">' +
       '<div data-ag-mount="email"></div>' +
-      '<div class="rmx-field" data-rmx-component="Input Field"><span class="rmx-field__label">Subject</span><div class="rmx-field__box"><input type="text" data-k="note-subj" aria-label="Subject" value="' + esc(noteSubj.get(node) != null ? noteSubj.get(node) : 'Onboarding completed for [Prospect]') + '"></div></div>' +
+      '<div class="rmx-field" data-rmx-component="Input Field"><div class="ag-fieldhead"><span class="rmx-field__label">Subject</span>' + sbMenu('note-subj', 'Subject') + '</div><div class="rmx-field__box"><input type="text" data-k="note-subj" aria-label="Subject" value="' + esc(noteSubj.get(node) != null ? noteSubj.get(node) : 'Onboarding completed for [Prospect]') + '"></div></div>' +
       '<div class="rmx-field" data-rmx-component="Text Box"><div class="ag-fieldhead"><span class="rmx-field__label">Email Body</span><div class="ag-modes" role="group" aria-label="Email body">' + ['Plain Text', 'Template'].map(m => '<button type="button" class="ag-mode' + (m === mode ? ' is-on' : '') + '" data-mode="' + m + '">' + m + '</button>').join('') + '</div>' +
-      '<div class="ag-tpl" data-ag-tpl><button type="button" class="ag-iconbtn" aria-label="Choose a message template" aria-haspopup="menu" data-ag-tpl-btn>' + ic('menu') + '</button>' +
-      '<div class="rmx-menu rmx-menu--list ag-tpl__menu" role="menu" data-ag-tpl-menu hidden><div class="ag-tpl__head rmx-type-label-s-regular">Message templates</div>' +
-      TPLS.map((t, i) => '<button type="button" role="menuitem" data-tpl="' + i + '">' + esc(t[0]) + '</button>').join('') + '</div></div></div>' +
-      '<div class="rmx-field__box ag-textarea ag-textarea--lg"><textarea data-k="note-msg" aria-label="Email Body" placeholder="Write the message to send"' + (mode === 'Template' ? ' readonly' : '') + '>' + esc(msg) + '</textarea></div></div></div></div>';
+      (mode === 'Template' ? '' : sbMenu('note-msg', 'Email Body')) + '</div>' + (mode === 'Template' ? '<div class="rmx-field ag-tsearch" data-ag-tsearch data-rmx-component="Input Field"><div class="rmx-field__box">' + ic('search') + '<input type="text" data-k="tpl-q" placeholder="Search templates" aria-label="Search templates" autocomplete="off" value="' + esc((TPLS.find(t => t[1] === msg) || [''])[0]) + '"></div><div class="rmx-menu" data-tpl-menu hidden></div></div>' : '') +
+      (mode === 'Template' ? '' : '<div class="rmx-field__box ag-textarea ag-textarea--lg"><textarea data-k="note-msg" aria-label="Email Body" placeholder="Write the message to send">' + esc(msg) + '</textarea></div>') + '</div></div></div>';
   };
   const textCard = node => '<div class="ag-sec"><div class="ag-sec__head rmx-type-paragraph-s-semibold">Text</div><div class="ag-sec__body">' + '<div data-ag-mount="text"></div>' + (emailOn(node) ? chk('text-same', 'Same recipients as email', sameTo(node)) : '') +
-    '<div class="rmx-field" data-rmx-component="Text Box"><span class="rmx-field__label">Text Message</span><div class="rmx-field__box ag-textarea"><textarea data-k="note-text" aria-label="Text Message" placeholder="Write the text to send">' + esc(noteText.get(node) != null ? noteText.get(node) : '[Prospect] has completed onboarding for [Unit].') + '</textarea></div></div>' +
+    '<div class="rmx-field" data-rmx-component="Text Box"><div class="ag-fieldhead"><span class="rmx-field__label">Text Message</span>' + sbMenu('note-text', 'Text Message') + '</div><div class="rmx-field__box ag-textarea"><textarea data-k="note-text" aria-label="Text Message" placeholder="Write the text to send">' + esc(noteText.get(node) != null ? noteText.get(node) : '[Prospect] has completed onboarding for [Unit].') + '</textarea></div></div>' +
 '</div></div>';   /* Scheduled Time is hidden for now */
   function renderNotify(node) {
     curNote = node; const set = notifySet(node);
@@ -743,6 +771,7 @@
     if (o) {
       const d = o.closest('[data-ag-dd]'), v = o.dataset.value; $('[data-ag-value]', d).textContent = v; closeAll();
       if (d.dataset.k === 'acttype' && v === 'Send to RMR') { convertToRmr(curNote); return; }
+      if (d.dataset.k === 'etpl') { const t = TPLS.find(x => x[0] === v); if (t) { noteMsg.set(curNote, t[1]); const ta = $('[data-k="note-msg"]', paneNote); if (ta) ta.value = t[1]; } return; }
     }
   });
   paneNote.addEventListener('click', e => {
@@ -750,6 +779,32 @@
     const md = e.target.closest('[data-mode]');
     if (md) { noteMode.set(curNote, md.dataset.mode); renderNotify(curNote); }
   });
+  /* Template mode: type to search the templates, pick one to fill the (read-only) body */
+  const tplFill = (q, all) => { const m = $('[data-tpl-menu]', paneNote); if (!m) return; const rows = TPLS.filter(t => all || t[0].toLowerCase().includes(q.trim().toLowerCase())); m.innerHTML = rows.length ? rows.map(t => '<button type="button" data-value="' + esc(t[0]) + '">' + esc(t[0]) + '</button>').join('') : '<div class="ag-tpl__head rmx-type-label-s-regular">No templates match</div>'; m.hidden = false; };
+  paneNote.addEventListener('focusin', e => { if (e.target.dataset && e.target.dataset.k === 'tpl-q') tplFill(e.target.value, true); });
+  paneNote.addEventListener('click', e => { if (e.target.dataset && e.target.dataset.k === 'tpl-q') tplFill(e.target.value, true); });
+  paneNote.addEventListener('input', e => { if (e.target.dataset && e.target.dataset.k === 'tpl-q') tplFill(e.target.value, false); });
+  paneNote.addEventListener('click', e => {
+    const b = e.target.closest('[data-tpl-menu] [data-value]'); if (!b || !curNote) return;
+    const t = TPLS.find(x => x[0] === b.dataset.value); if (!t) return;
+    noteMsg.set(curNote, t[1]); const ta = $('[data-k="note-msg"]', paneNote); if (ta) ta.value = t[1]; $('[data-k="tpl-q"]', paneNote).value = t[0]; $('[data-tpl-menu]', paneNote).hidden = true;
+  });
+  document.addEventListener('click', e => { if (!e.target.closest('[data-ag-tsearch]')) { const m = $('[data-tpl-menu]', paneNote); if (m) m.hidden = true; } });
+  /* the field menus: Script Builder inserts a [Field()] token at the cursor, Restore Default puts the starting text back */
+  const sbEl = menu => $('[data-k="' + menu.dataset.sbTarget + '"]', paneNote);
+  const sbSet = (menu, val) => { const el = sbEl(menu); el.value = val; el.dispatchEvent(new Event('input', { bubbles: true })); };
+  const sbClose = () => $$('[data-sb-menu]', paneNote).forEach(m => { m.hidden = true; });
+  paneNote.addEventListener('click', e => {
+    if (!curNote) return;
+    const bt = e.target.closest('[data-sb-btn]');
+    if (bt) { e.stopPropagation(); const m = $('[data-sb-menu]', bt.parentNode), open = !m.hidden; sbClose(); closeTpl(); if (!open) { m.innerHTML = '<button type="button" role="menuitem" data-value="builder" data-sb-builder>Script Builder</button><button type="button" role="menuitem" data-value="restore" data-sb-restore>Restore Default</button>'; m.hidden = false; } return; }
+    const m = e.target.closest('[data-sb-menu]'); if (!m) return;
+    if (e.target.closest('[data-sb-restore]')) { sbSet(m, SB_DEFAULTS[m.dataset.sbTarget]); sbClose(); return; }
+    if (e.target.closest('[data-sb-builder]')) { e.stopPropagation(); m.innerHTML = '<div class="ag-tpl__head rmx-type-label-s-regular">Insert a field</div>' + SB_FIELDS.map(f => '<button type="button" role="menuitem" data-value="' + f + '" data-sb-field="' + f + '">' + f + '</button>').join(''); return; }
+    const f = e.target.closest('[data-sb-field]');
+    if (f) { const el = sbEl(m), tok = '[' + f.dataset.sbField.replace(/[^A-Za-z]/g, '') + '()]', a = el.selectionStart != null ? el.selectionStart : el.value.length, z = el.selectionEnd != null ? el.selectionEnd : a; sbSet(m, el.value.slice(0, a) + tok + el.value.slice(z)); sbClose(); el.focus(); }
+  });
+  document.addEventListener('click', e => { if (!e.target.closest('[data-sb]')) sbClose(); });
   paneNote.addEventListener('rmx:change', e => {
     const m = e.target.closest && e.target.closest('[data-k="use-email"], [data-k="use-text"]');
     if (m && curNote) { (m.dataset.k === 'use-email' ? useEmail : useText).set(curNote, e.detail.checked); syncRecips(curNote); const text = whoText(curNote); $('.ag-node__text', curNote).textContent = text; draw(); renderNotify(curNote); return; }

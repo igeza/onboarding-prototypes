@@ -557,3 +557,14 @@ body.ag-resizing { cursor: col-resize; user-select: none; }
 .ag-lib__item:disabled:hover { background: none; }
 
 .ag-lib__item[hidden] { display: none; }
+.ag-tpl__menu[data-sb-menu] { min-width: 180px; }
+
+.ag-plus { cursor: crosshair; touch-action: none; }
+.ag-dragpath { fill: none; stroke: var(--ag-action, #008dd5); stroke-width: 2; stroke-dasharray: 6 4; pointer-events: none; }
+body.is-connecting, body.is-connecting * { cursor: crosshair !important; user-select: none; }
+.ag-node.is-droptarget { outline: 2px solid var(--ag-action, #008dd5); outline-offset: 3px; }
+
+.ag-tsearch { position: relative; }
+.ag-tsearch .rmx-field__box { gap: var(--spacing-xs); }
+.ag-tsearch .rmx-field__box > .rmx-icon { flex: none; color: var(--icon-primary); }
+.ag-tsearch input { all: unset; flex: 1; min-width: 0; }
