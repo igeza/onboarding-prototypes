@@ -278,7 +278,7 @@
   }
   /* a Milestone is a marker on the main path only: not inside a Yes / No branch, not straight after a condition */
   const inBranch = id => { const seen = new Set([id]), st = [id]; while (st.length) { const x = st.pop(); for (const e of edges) if (e.b === x && !e.loop && !e.back) { if (e.label) return true; if (!seen.has(e.a)) { seen.add(e.a); st.push(e.a); } } } return false; };
-  const msTarget = () => { const sStep = $('.ag-step.is-selected'), sel = (sStep && sStep.closest('.ag-node')) || $('.ag-node.is-selected'); if (sel) return sel; const lastRow = $$('.ag-row--t1, .ag-row--onb, .ag-row--cond, .ag-row--branch, .ag-row--notify, .ag-row--ins').pop(); return lastRow && $('.ag-node', lastRow); };
+  const msTarget = () => { const sStep = $('.ag-step.is-selected'), sel = (sStep && sStep.closest('.ag-node')) || $('.ag-node.is-selected'); if (sel) return sel; return $$('.ag-node[data-node]').filter(n => !n.classList.contains('ag-node--condition') && !n.classList.contains('ag-node--waituntil') && !n.classList.contains('ag-node--notify') && !inBranch(n.dataset.node)).pop() || null; };   /* nothing selected: the end of the main path */
   const msBlocked = () => { const t = msTarget(); return !t || t.classList.contains('ag-node--condition') || t.classList.contains('ag-node--waituntil') || inBranch(t.dataset.node) || edges.some(e => e.a === t.dataset.node && e.label); };
   const MS_HELP = 'Lets records that already meet a condition start here.', MS_OFF = 'Main path only. Select a step on the main path, not one inside a branch or a condition.';
   function syncMilestoneTool() { const off = msBlocked(); $$('[data-lib-add="Milestone"]').forEach(b => { b.disabled = off; b.draggable = !off; b.title = off ? MS_OFF : MS_HELP; }); }
@@ -291,13 +291,13 @@
     if (d.cls === 'onboarding') {
       el.setAttribute('data-ag-onb', '');
       el.innerHTML = tagrow + '<div class="ag-node__titles"><span class="ag-node__text rmx-type-paragraph-s-semibold">' + d.text + '</span><span class="ag-node__sub rmx-type-label-s-regular">To rmResident Portal</span></div><div class="ag-node__steps"></div>';
-    } else if (d.cls === 'milestone') el.innerHTML = ic('flag-outline', '') + '<span class="ag-node__text rmx-type-paragraph-s-semibold">' + d.text + '</span>';
+    } else if (d.cls === 'milestone') el.innerHTML = ic('flag-outline', '') + '<span class="ag-node__text rmx-type-paragraph-s-semibold">' + (d.text + (() => { const k = $$('.ag-node--milestone').length; return k ? ' ' + (k + 1) : ''; })()) + '</span>';
     else el.innerHTML = tagrow + '<span class="ag-node__text rmx-type-paragraph-s-semibold">' + d.text + '</span>';
     /* with something selected, the new step goes in line directly after it, taking over its outgoing connections; with nothing selected it waits at the bottom */
     const sStep = $('.ag-step.is-selected'), sel = (sStep && sStep.closest('.ag-node')) || $('.ag-node.is-selected');
     /* with nothing selected it goes to the end of the main line, in line with the bottom steps */
     const lastRow = $$('.ag-row--t1, .ag-row--onb, .ag-row--cond, .ag-row--branch, .ag-row--notify, .ag-row--ins').pop(), last = lastRow && $('.ag-node', lastRow);
-    if (sel) insertAfterNode(sel, el); else if (last) insertAfterNode(last, el); else $('[data-ag-extra]').appendChild(el);
+    const tgt = sel || (type === 'Milestone' ? msTarget() : last); if (tgt) insertAfterNode(tgt, el); else $('[data-ag-extra]').appendChild(el);
     if (d.cls === 'condition') paintCond(el);
     if (d.cls.indexOf('notify') === 0) $('.ag-node__text', el).textContent = notifyLabel(notifySet(el), peopleOf(el));
     if (d.cls === 'onboarding') autoGroup(el);
