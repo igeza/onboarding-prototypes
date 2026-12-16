@@ -580,7 +580,7 @@ body.is-connecting, body.is-connecting * { cursor: crosshair !important; user-se
 .ag-lib__group { padding: var(--spacing-sm) 9px var(--spacing-xxs); margin-top: var(--spacing-xs); border-top: 1px solid var(--border-secondary); color: var(--text-secondary); text-transform: uppercase; letter-spacing: .04em; }
 .ag-lib__group[hidden] { display: none; }
 .ag-ico--milestone { background: var(--ag-milestone); }
-.ag-node--milestone { display: inline-flex; align-items: center; gap: var(--spacing-xs); width: auto; max-width: 260px; padding: 4px 12px 4px 8px; background: var(--ag-milestone-bg); border: 1px solid var(--ag-milestone-line); border-radius: 999px; cursor: pointer; box-shadow: none; }
+.ag-node--milestone { display: inline-flex; align-items: center; gap: var(--spacing-xs); width: auto; max-width: 260px; padding: 4px 12px 4px 8px; background: var(--ag-milestone-bg); border: 1px solid var(--ag-milestone-line); border-radius: var(--radius-sm); cursor: pointer; box-shadow: none; }
 .ag-node--milestone > svg { width: 16px; height: 16px; flex: none; color: var(--ag-milestone); }
 .ag-node--milestone .ag-node__text { color: var(--ag-milestone); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ag-node--milestone.is-selected { border-color: var(--ag-milestone); box-shadow: 0 0 0 1px var(--ag-milestone); }
@@ -588,7 +588,7 @@ body.is-connecting, body.is-connecting * { cursor: crosshair !important; user-se
 .ag-insp__head--milestone { --tone: var(--ag-milestone); --tone-bg: var(--ag-milestone-bg); --tone-line: var(--ag-milestone-line); }
 .ag-ms__help { margin: 0; color: var(--text-secondary); }
 .ag-lib__item[data-lib-add="Milestone"]:disabled { opacity: .45; cursor: not-allowed; }
-.ag-flow .ag-node.ag-node--milestone { display: inline-flex; flex-direction: row; flex-wrap: nowrap; align-items: center; justify-content: center; width: auto; min-width: 0; height: 32px; padding: 0 14px 0 10px; border-radius: 999px; }
+.ag-flow .ag-node.ag-node--milestone { display: inline-flex; flex-direction: row; flex-wrap: nowrap; align-items: center; justify-content: center; width: auto; min-width: 0; height: 32px; padding: 0 14px 0 10px; border-radius: var(--radius-sm); }
 .ag-flow .ag-node.ag-node--milestone > svg { margin: 0; }
 .ag-flow .ag-node.ag-node--milestone .ag-node__text { line-height: 1; }
 .ag-lib__group { border-top-color: var(--border-primary, #e1e6eb); border-top-color: #e3e7eb; }
