@@ -568,3 +568,9 @@ body.is-connecting, body.is-connecting * { cursor: crosshair !important; user-se
 .ag-tsearch .rmx-field__box { gap: var(--spacing-xs); }
 .ag-tsearch .rmx-field__box > .rmx-icon { flex: none; color: var(--icon-primary); }
 .ag-tsearch input { all: unset; flex: 1; min-width: 0; }
+
+/* header version dropdown (replaces the Out of the box / With conditions links) */
+.ag-ver { position: relative; width: 180px; margin-left: auto; }
+.ag-ver .rmx-menu { right: 0; left: auto; min-width: 100%; }
+.ag-ver .rmx-menu > a[data-value] { text-decoration: none; }
+.ag-ver[data-open="true"] .rmx-field__box .rmx-icon { transform: rotate(180deg); }

@@ -655,11 +655,12 @@
   const WUNITS = ['minutes', 'hours', 'days'];
   const waitText = node => { const n = +node.dataset.waitN, u = node.dataset.waitUnit || 'days'; return n > 0 ? 'Wait ' + n + ' ' + (n === 1 ? u.replace(/s$/, '') : u) : 'Wait'; };
   let curWait = null;
+  const simpleWait = 'waitSimple' in $('[data-ag-flow]').dataset;   /* data-wait-simple: the Wait panel is just a number and a unit */
   function renderWait(node) {
     curWait = node;
     paneWait.innerHTML = headHtml('pause-circle', 'wait', 'Wait', $('.ag-node__text', node).textContent.trim(), delAttr(node)) +
-      '<div class="ag-sec"><div class="ag-sec__head rmx-type-paragraph-s-semibold">Settings</div><div class="ag-sec__body">' + dd('Wait', 'For a set time', WMODES, 'wmode') +
-      '<div class="ag-when"><span class="rmx-type-paragraph-s-semibold">For</span><div class="ag-after"><div class="rmx-field" data-rmx-component="Input Field"><div class="rmx-field__box"><input type="number" min="1" data-k="wait-n" value="' + esc(node.dataset.waitN || '') + '" aria-label="How long to wait"></div></div>' + dd('', node.dataset.waitUnit || 'days', WUNITS, 'wait-unit') + '</div></div>' +
+      '<div class="ag-sec"><div class="ag-sec__head rmx-type-paragraph-s-semibold">Settings</div><div class="ag-sec__body">' + (simpleWait ? '' : dd('Wait', 'For a set time', WMODES, 'wmode')) +
+      '<div class="ag-when"><span class="rmx-type-paragraph-s-semibold">' + (simpleWait ? 'Wait' : 'For') + '</span><div class="ag-after"><div class="rmx-field" data-rmx-component="Input Field"><div class="rmx-field__box"><input type="number" min="1" data-k="wait-n" value="' + esc(node.dataset.waitN || '') + '" aria-label="How long to wait"></div></div>' + dd('', node.dataset.waitUnit || 'days', WUNITS, 'wait-unit') + '</div></div>' +
       '</div></div><div class="ag-sec" data-ag-connsec></div>';
     renderConns(node, $('[data-ag-connsec]', paneWait));
   }
@@ -1154,4 +1155,14 @@
   }
   window.agMulti = multi;
   document.querySelectorAll('.ag-udd').forEach(u => u.replaceWith(multi({ names: [['Jordan Lee', 'Property Manager'], ['Priya Shah', 'Regional Manager'], ['Marcus Reed', 'Leasing Agent'], ['Elena Torres', 'Maintenance Supervisor'], ['Sam Okafor', 'Accounting']], selected: ['Jordan Lee'], noun: 'users' })));
+})();
+
+/* ---- version dropdown in the header: switches between the versions of the workflow ---- */
+(() => {
+  const root = document.querySelector('[data-ag-ver]'); if (!root) return;
+  const btn = root.querySelector('[data-ag-ver-btn]'), menu = root.querySelector('.rmx-menu');
+  const open = v => { menu.hidden = !v; btn.setAttribute('aria-expanded', String(v)); root.dataset.open = String(v); };
+  btn.addEventListener('click', e => { e.stopPropagation(); open(menu.hidden); });
+  document.addEventListener('click', e => { if (!root.contains(e.target)) open(false); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') open(false); });
 })();
