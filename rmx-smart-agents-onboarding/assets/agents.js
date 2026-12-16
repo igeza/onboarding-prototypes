@@ -1180,43 +1180,57 @@
   document.addEventListener('keydown', e => { if (e.key === 'Escape') open(false); });
 })();
 
-/* ---- Milestone: a flag on the main path. It does nothing as the run passes it; records that already meet its condition start here ---- */
+/* ---- Milestone: a flag on the main path. It does nothing as the run passes it; records that already meet its condition start here.
+        Its condition is built exactly like a Condition step's: If [field] [is equal to] [value], AND / OR, Add condition ---- */
 (() => {
   const $ = (q, r) => (r || document).querySelector(q), $$ = (q, r) => [...(r || document).querySelectorAll(q)];
   const pane = $('[data-ag-pane="milestone"]'); if (!pane) return;
-  const FIELDS = ['Onboarding Status', 'Prospect has a pet', 'Prospect has a vehicle', 'Unit', 'Record status', 'Lease type', 'Property'], OPS = ['is equal to', 'is not equal to'];
-  const VALS = { 'Onboarding Status': ['Complete', 'In progress', 'Not started', 'Overdue'], 'Prospect has a pet': ['Yes', 'No'], 'Prospect has a vehicle': ['Yes', 'No'], 'Record status': ['Active', 'Inactive'], 'Lease type': ['Fixed term', 'Month-to-month'] };
+  const FIELDS = ['Onboarding Status', 'Prospect has a pet', 'Prospect has a vehicle', 'Unit requires move-in coordination', 'Unit', 'Record status', 'Lease type', 'Property'], OPS = ['is equal to', 'is not equal to'];
+  const VALS = { 'Onboarding Status': ['Complete', 'In progress', 'Not started', 'Overdue'], 'Prospect has a pet': ['Yes', 'No'], 'Prospect has a vehicle': ['Yes', 'No'], 'Unit requires move-in coordination': ['Yes', 'No'], 'Record status': ['Active', 'Inactive'], 'Lease type': ['Fixed term', 'Month-to-month'] };
   const st = new Map(); let cur = null;
   const esc = t => { const d = document.createElement('div'); d.textContent = t == null ? '' : t; return d.innerHTML; };
   const ic = n => '<svg class="rmx-icon"><use href="#' + n + '"></use></svg>';
-  const dd = (label, val, opts, k) => '<div class="rmx-field" data-ag-dd data-k="' + k + '" data-open="false" data-rmx-component="Dropdown">' + (label ? '<span class="rmx-field__label">' + label + '</span>' : '') + '<button type="button" class="rmx-field__box" data-ag-trigger aria-haspopup="menu"><span data-ag-value>' + esc(val) + '</span>' + ic('keyboard-arrow-down') + '</button><div class="rmx-menu rmx-menu--list" role="menu" data-ag-menu hidden>' + opts.map(o => '<button type="button" data-value="' + esc(o) + '"' + (o === val ? ' aria-selected="true"' : '') + '>' + esc(o) + '</button>').join('') + '</div></div>';
-  const S = n => { if (!st.has(n)) st.set(n, { name: $('.ag-node__text', n).textContent.trim(), field: n.dataset.msField || 'Onboarding Status', op: n.dataset.msOp || 'is equal to', val: n.dataset.msVal || 'Complete' }); return st.get(n); };
+  const dd = (label, val, opts, k) => '<div class="rmx-field" data-ag-dd data-k="' + k + '" data-rmx-component="Input Field">' + (label ? '<span class="rmx-field__label">' + label + '</span>' : '') + '<button type="button" class="rmx-field__box" data-ag-trigger><span data-ag-value>' + esc(val) + '</span>' + ic('keyboard-arrow-down') + '</button><div class="rmx-menu rmx-menu--list" data-ag-menu hidden>' + opts.map(o => '<button type="button" data-value="' + esc(o) + '"' + (o === val ? ' aria-selected="true"' : '') + '>' + esc(o) + '</button>').join('') + '</div></div>';
+  const optsFor = t => VALS[t.field] ? (VALS[t.field].includes(t.val) ? VALS[t.field] : VALS[t.field].concat(t.val)) : null;
+  const S = n => { if (!st.has(n)) st.set(n, { name: $('.ag-node__text', n).textContent.trim(), match: 'all', tests: [{ field: n.dataset.msField || 'Onboarding Status', op: n.dataset.msOp || 'is equal to', val: n.dataset.msVal || 'Complete' }] }); return st.get(n); };
   window.renderMilestone = function (node) {
-    cur = node; const s = S(node), vals = VALS[s.field];
+    cur = node; const s = S(node);
     pane.innerHTML = '<div class="ag-insp__head ag-insp__head--two ag-insp__head--milestone"><svg class="ag-insp__ico ag-insp__ico--milestone"><use href="#flag-outline"></use></svg><div class="ag-insp__titles"><span class="ag-insp__kind rmx-type-label-s-regular">Milestone</span><span class="ag-insp__title rmx-type-paragraph-s-semibold" data-ag-headname>' + esc(s.name) + '</span></div><button type="button" class="ag-trash" aria-label="Delete milestone" data-act="del-node" data-del="' + node.dataset.node + '">' + ic('delete-filled') + '</button></div>' +
       '<div class="ag-sec"><div class="ag-sec__head rmx-type-paragraph-s-semibold">Settings</div><div class="ag-sec__body">' +
       '<div class="rmx-field" data-rmx-component="Input Field"><span class="rmx-field__label">Name</span><div class="rmx-field__box"><input type="text" data-k="ms-name" value="' + esc(s.name) + '" aria-label="Milestone name"></div></div>' +
-      '<p class="ag-ms__help rmx-type-label-s-regular">A marker on the main path. It does not send, wait or check anything as the run passes it. Records that already meet the condition below start here.</p>' +
-      dd('Start here when', s.field, FIELDS, 'ms-field') + dd('', s.op, OPS, 'ms-op') +
-      (vals ? dd('', s.val, vals.includes(s.val) ? vals : vals.concat(s.val), 'ms-val') : '<div class="rmx-field" data-rmx-component="Input Field"><div class="rmx-field__box"><input type="text" data-k="ms-valtext" value="' + esc(s.val) + '" aria-label="Value"></div></div>') +
-      '</div></div><div class="ag-sec" data-ag-connsec></div>';
+      '<p class="ag-ms__help rmx-type-label-s-regular">A marker on the main path. It does not send, wait or check anything as the run passes it. Records that already meet the condition below start here.</p></div></div>' +
+      '<div class="ag-sec ag-sec--wu"><div class="ag-sec__head rmx-type-paragraph-s-semibold">Condition</div><div class="ag-sec__body"><div class="ag-fieldgrp"><span class="rmx-field__label">Start here when</span>' +
+      s.tests.map((t, i) => (i ? '<div class="ag-andor" role="group" aria-label="Match">' + ['all', 'any'].map(m => '<button type="button" class="ag-andor__btn rmx-type-label-s-regular" data-act="ms-match" data-m="' + m + '" aria-pressed="' + (s.match === m) + '">' + (m === 'all' ? 'AND' : 'OR') + '</button>').join('') + '</div>' : '') +
+        '<div class="ag-test" data-i="' + i + '">' + (i ? '<button type="button" class="ag-test__x" data-act="ms-del-test" aria-label="Remove condition">' + ic('close') + '</button>' : '') + dd('', t.field, FIELDS.includes(t.field) ? FIELDS : FIELDS.concat(t.field), 'ms-field') +
+        '<div class="ag-test__row">' + dd('', t.op, OPS, 'ms-op') + (optsFor(t) ? dd('', t.val, optsFor(t), 'ms-val') : '<div class="rmx-field" data-rmx-component="Input Field"><div class="rmx-field__box"><input type="text" data-k="ms-valtext" value="' + esc(t.val) + '" placeholder="Enter a value" aria-label="Value"></div></div>') + '</div></div>').join('') +
+      '<button type="button" class="ag-link rmx-type-label-m-regular ag-addtest" data-act="ms-add-test">' + ic('add') + 'Add condition</button></div></div></div>' +
+      '<div class="ag-sec" data-ag-connsec></div>';
     if (window.agRenderConns) window.agRenderConns(node, $('[data-ag-connsec]', pane));
   };
   pane.addEventListener('input', e => {
     if (!cur) return; const s = S(cur);
     if (e.target.dataset.k === 'ms-name') { s.name = e.target.value || 'Milestone'; $('.ag-node__text', cur).textContent = s.name; const h = $('.ag-insp__title', pane); if (h) h.textContent = s.name; window.agDraw && window.agDraw(); }
-    if (e.target.dataset.k === 'ms-valtext') s.val = e.target.value;
+    if (e.target.dataset.k === 'ms-valtext') s.tests[+e.target.closest('.ag-test').dataset.i].val = e.target.value;
   });
   pane.addEventListener('click', e => {
     if (!cur || e.target.closest('[data-ag-connsec]')) return;
-    const closeAll = () => $$('[data-ag-menu]', pane).forEach(m => { if (!m.closest('[data-ag-connsec]')) { m.hidden = true; m.closest('[data-ag-dd]').dataset.open = 'false'; } });
+    const s = S(cur), closeAll = () => $$('[data-ag-menu]', pane).forEach(m => { if (!m.closest('[data-ag-connsec]')) { m.hidden = true; m.closest('[data-ag-dd]').dataset.open = 'false'; } });
+    const a = e.target.closest('[data-act]');
+    if (a && /^ms-/.test(a.dataset.act)) {
+      if (a.dataset.act === 'ms-add-test') { const f = FIELDS.find(x => !s.tests.some(t => t.field === x)) || FIELDS[0]; s.tests.push({ field: f, op: 'is equal to', val: VALS[f] ? VALS[f][0] : '' }); }
+      if (a.dataset.act === 'ms-match') s.match = a.dataset.m;
+      if (a.dataset.act === 'ms-del-test') s.tests.splice(+a.closest('.ag-test').dataset.i, 1);
+      window.renderMilestone(cur); return;
+    }
     const t = e.target.closest('[data-ag-trigger]');
     if (t) { e.stopPropagation(); const d = t.closest('[data-ag-dd]'), m = $('[data-ag-menu]', d), open = !m.hidden; closeAll(); m.hidden = open; d.dataset.open = String(!open); return; }
     const o = e.target.closest('[data-ag-menu] [data-value]');
-    if (o) { const d = o.closest('[data-ag-dd]'), v = o.dataset.value, s = S(cur); closeAll(); const k = d.dataset.k;
-      if (k === 'ms-field') { s.field = v; s.val = VALS[v] ? VALS[v][0] : ''; window.renderMilestone(cur); return; }
-      if (k === 'ms-op') s.op = v; if (k === 'ms-val') s.val = v;
-      $('[data-ag-value]', d).textContent = v; $$('[data-value]', d).forEach(x => x.removeAttribute('aria-selected')); o.setAttribute('aria-selected', 'true'); }
+    if (o) {
+      const d = o.closest('[data-ag-dd]'), v = o.dataset.value, k = d.dataset.k, test = s.tests[+d.closest('.ag-test').dataset.i]; closeAll();
+      if (k === 'ms-field') { test.field = v; test.val = VALS[v] ? VALS[v][0] : ''; window.renderMilestone(cur); return; }
+      if (k === 'ms-op') test.op = v; if (k === 'ms-val') test.val = v;
+      $('[data-ag-value]', d).textContent = v; $$('[data-value]', d).forEach(x => x.removeAttribute('aria-selected')); o.setAttribute('aria-selected', 'true');
+    }
   });
   document.addEventListener('click', e => { if (!e.target.closest('[data-ag-dd]')) $$('[data-ag-menu]', pane).forEach(m => { if (!m.closest('[data-ag-connsec]')) { m.hidden = true; m.closest('[data-ag-dd]').dataset.open = 'false'; } }); });
 })();
