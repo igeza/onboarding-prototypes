@@ -630,5 +630,9 @@ body.is-connecting, body.is-connecting * { cursor: crosshair !important; user-se
 
 /* hint under a checkbox: lines up with the checkbox label, lighter text */
 .ag-fieldgrp > .ag-ms__help { margin-left: 28px; color: var(--text-tertiary, #6b7a8a); }
-.ag-sec--wu .ag-fieldgrp--tight { margin-top: calc(-1 * var(--spacing-sm, 8px)); }   /* the two checkboxes sit close together */
+.ag-sec--wu .ag-fieldgrp--tight { margin-top: -16px; }   /* checkboxes are 16px apart: their own 8px padding top and bottom, nothing else between */
 .ag-fieldgrp--tight > .ag-ms__help { margin-top: -12px; }   /* 4px below the checkbox label */
+
+/* checkboxes one above the other are always 16px apart (their own 8px padding each, no extra gap); side by side, 16px between one label and the next box */
+.ag-sec__body > .ag-check + .ag-check { margin-top: -16px; }
+.ag-methods { column-gap: 20px; }
