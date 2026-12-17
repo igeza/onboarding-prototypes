@@ -612,3 +612,8 @@ body.is-connecting, body.is-connecting * { cursor: crosshair !important; user-se
 .ag-node--stop { flex-direction: row; align-items: center; gap: 6px; width: auto; min-height: 32px; padding: 4px 12px; border-radius: 16px; background: var(--bg-secondary, #eef1f4); border-color: #c9d0d6; cursor: default; }
 .ag-node--stop svg { width: 16px; height: 16px; color: var(--icon-quaternary); flex: none; }
 .ag-flow .ag-node.ag-node--stop { flex-direction: row; }
+
+/* arrow heads at the end of every line */
+.ag-wires { color: var(--icon-primary); }
+.ag-wires path[d] { marker-end: url(#ag-arrow); }
+.ag-wires marker path { fill: currentColor; stroke: none; stroke-dasharray: none; marker-end: none; }
