@@ -6,7 +6,7 @@
   --ag-trigger: #3f7e1f;  --ag-trigger-bg: #f2f8ed;  --ag-trigger-line: #cbe3b8;
   --ag-onboarding: var(--icon-quaternary); --ag-onboarding-bg: #ebf3fa; --ag-onboarding-line: #adceeb;  --ag-rmr-bg: #dee4e9; --ag-rmr-line: #bbc8d2;
   --ag-condition: #6b28cc; --ag-condition-bg: #f4f0fb; --ag-condition-line: #d2c2ef;
-  --ag-notify: #f58220;   --ag-notify-bg: #fdf3ea;   --ag-notify-line: #f6cfa8;   /* the Notify node (orange) */
+  --ag-notify: #2a5bc7;   --ag-notify-bg: #eaf0fc;   --ag-notify-line: #b4c6f0;   /* the Notify node (a deeper royal blue, related to Action's sky blue: Notify is a kind of action) */
   --ag-wait-bg: #daeae8;  --ag-wait-line: #9fc9c6;
   --ag-action: #008dd5;   --ag-assign: #a85e0e;      --ag-wait: #0f766e;
   --ag-workflow-bg: #ede2ff;
