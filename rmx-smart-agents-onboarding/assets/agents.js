@@ -264,10 +264,10 @@
   const LIBNODES = {
     Trigger: { cls: 'trigger', icon: 'schedule', tag: 'Trigger', text: 'When onboarding is started' },
     Condition: { cls: 'condition', icon: 'call-split', tag: 'Conditions', text: 'Is record status Active?' },
-    Action: { cls: 'notify', icon: 'bolt', tag: 'Notify', text: 'Notify the PM that onboarding was completed' },
+    Action: { cls: 'notify', icon: 'campaign-outline', tag: 'Notify', text: 'Notify the PM that onboarding was completed' },
     Notify: { cls: 'notify', icon: 'campaign-outline', tag: 'Notify', text: 'Notify the PM that onboarding was completed' },
     Wait: { cls: 'wait', icon: 'pause-circle', tag: 'Wait', text: 'Wait 7 days' },
-    Event: { cls: 'wait', icon: 'hourglass', tag: 'Event', text: 'Onboarding is completed' },
+    Event: { cls: 'wait', icon: 'check-circle', tag: 'Event', text: 'Onboarding is completed' },
     Delay: { cls: 'wait', icon: 'pause-circle', tag: 'Delay', text: 'Delay 7 days' },
     Stop: { cls: 'stop', icon: 'close', tag: 'Stop', text: 'Stop' },
     Milestone: { cls: 'milestone', icon: 'flag-outline', tag: 'Milestone', text: 'Milestone' },
@@ -785,7 +785,7 @@
 '</div></div>';   /* Scheduled Time is hidden for now */
   function renderNotify(node) {
     curNote = node; const set = notifySet(node);
-    paneNote.innerHTML = headHtml('bolt', 'note', 'Notify', $('.ag-node__text', node).textContent.trim(), delAttr(node)) +
+    paneNote.innerHTML = headHtml('campaign-outline', 'note', 'Notify', $('.ag-node__text', node).textContent.trim(), delAttr(node)) +
       '<div class="ag-sec"><div class="ag-sec__head rmx-type-paragraph-s-semibold">Settings</div><div class="ag-sec__body">' + dd('Action Type', 'Notify', ['Notify', 'Send to RMR'], 'acttype') + '<div class="ag-methods"><span class="rmx-field__label">Send by</span>' + chk('use-email', 'Email', emailOn(node)) + chk('use-text', 'Text', textOn(node)) + '</div></div></div>' +
       (emailOn(node) ? emailCard(node) : '') + (textOn(node) ? textCard(node) : '') +
       (edges.some(e => e.a === node.dataset.node && isBack(e)) ? '<div class="ag-sec"><div class="ag-sec__body"><div class="rmx-field" data-rmx-component="Input Field"><span class="rmx-field__label">Repeat up to (times)</span><div class="rmx-field__box"><input type="number" min="1" data-k="note-max" value="' + esc(node.dataset.max || '') + '" placeholder="No limit" aria-label="Repeat up to"></div><span class="ag-after__hint rmx-type-label-s-regular">Each repeat waits, then checks again. After the last one the workflow stops.</span></div></div></div>' : '') +
@@ -950,7 +950,7 @@
   function renderWaitUntil(node) {
     curCond = node; const c = condOf(node), L = t => '<span class="rmx-field__label">' + t + '</span>', many = c.tests.length > 1;
     node.dataset.conditionMatch = c.match === 'any' ? 'any' : 'all';
-    paneCond.innerHTML = headHtml(evd ? 'hourglass' : 'pause-circle', evd ? 'event' : 'wait', evd ? 'Event' : 'Wait', $('.ag-node__text', node).textContent.trim(), delAttr(node)) +
+    paneCond.innerHTML = headHtml(evd ? 'check-circle' : 'pause-circle', evd ? 'event' : 'wait', evd ? 'Event' : 'Wait', $('.ag-node__text', node).textContent.trim(), delAttr(node)) +
       '<div class="ag-sec ag-sec--wu"><div class="ag-sec__head rmx-type-paragraph-s-semibold">Settings</div><div class="ag-sec__body">' +
       (evd ? '' : dd('Wait', 'Until a condition', WMODES, 'wmode')) +
       '<div class="ag-fieldgrp">' + L('Until') + dd('', wuEvent(node), WU_EVENTS(), 'wevent') + '</div>' +
