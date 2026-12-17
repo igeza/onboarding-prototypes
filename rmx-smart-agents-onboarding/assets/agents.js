@@ -255,7 +255,7 @@
   let libDrag = null, nodeSeq = 0;
   const LIBNODES = {
     Trigger: { cls: 'trigger', icon: 'schedule', tag: 'Trigger', text: 'When onboarding is started' },
-    Condition: { cls: 'condition', icon: 'call-split', tag: 'Conditions', text: 'If record status is Active' },
+    Condition: { cls: 'condition', icon: 'call-split', tag: 'Conditions', text: 'Is record status Active?' },
     Action: { cls: 'notify', icon: 'bolt', tag: 'Notify', text: 'Notify the PM that onboarding was completed' },
     Notify: { cls: 'notify', icon: 'campaign-outline', tag: 'Notify', text: 'Notify the PM that onboarding was completed' },
     Wait: { cls: 'wait', icon: 'pause-circle', tag: 'Wait', text: 'Wait 7 days' },
@@ -867,12 +867,17 @@
     return t.field.toLowerCase() + ' ' + t.op + ' ' + (t.val || '…');
   }
   const afterText = c => { const n = +c.after.n; return n > 0 ? n + ' ' + (n === 1 ? c.after.unit.replace(/s$/, '') : c.after.unit) : ''; };
-  const condLabel = c => {
-    const t = c.tests;
-    if (t.length === 1 && /^Prospect has a /.test(t[0].field) && t[0].op === 'is equal to' && t[0].val === 'Yes') return 'Does prospect have a ' + t[0].field.slice(15) + '?';
-    if (t.length === 1 && t[0].field === 'Onboarding Status' && t[0].op === 'is equal to' && t[0].val === 'Complete') return 'Is Onboarding complete?';
-    return 'If ' + t.map(phrase).join(c.match === 'any' ? ' OR ' : ' AND ');
-  };
+  /* a condition is always worded as a question: "Is pet type Cat?", "Is onboarding complete?" */
+  const lc = x => x.charAt(0).toLowerCase() + x.slice(1);
+  const DOES = { 'Unit requires move-in coordination': 'unit require move-in coordination' };
+  function qpart(t) {
+    const f = t.field, neg = t.op === 'is not equal to' || t.op === 'is not on record';
+    if (PRES.includes(t.op)) return 'Is ' + f.toLowerCase() + (neg ? ' not' : '') + ' on record';
+    if (DOES[f] && (t.val === 'Yes' || t.val === 'No')) return 'Does ' + DOES[f].replace(/^(unit) /, '$1 ' + (((t.val === 'Yes') === !neg) ? '' : 'not ')) ;
+    if (f === 'Onboarding Status') return 'Is onboarding' + (neg ? ' not ' : ' ') + (t.val ? t.val.toLowerCase() : '…');
+    return 'Is ' + f.toLowerCase() + (neg ? ' not ' : ' ') + (t.val || '…');
+  }
+  const condLabel = c => c.tests.map((t, i) => i ? lc(qpart(t)) : qpart(t)).join(c.match === 'any' ? ' or ' : ' and ') + '?';
   /* the question is the title; a wait before checking is a subtitle under it */
   function paintCond(node) {
     const c = condOf(node), a = afterText(c); $('.ag-node__text', node).textContent = condLabel(c);
