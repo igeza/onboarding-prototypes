@@ -844,9 +844,9 @@
   });
   document.addEventListener('click', e => { if (!e.target.closest('[data-ag-tpl]')) closeTpl(); });
   /* ---- condition: the tests that decide whether the branch runs ---- */
-  const CFIELDS = ['Onboarding Status', 'Prospect has a pet', 'Prospect has a vehicle', 'Unit requires move-in coordination', 'Unit', 'Record status', 'Lease type', 'Property'];
-  const COPS = ['is equal to', 'is not equal to'], CMATCH = { any: 'Any condition is true', all: 'All conditions are true' };
-  const INIT = { c1: [['Onboarding Status', 'is equal to', 'Complete']], w1: [['Onboarding Status', 'is equal to', 'Complete']], cp: [['Prospect has a pet', 'is equal to', 'Yes']], cv: [['Prospect has a vehicle', 'is equal to', 'Yes']] };
+  const CFIELDS = ['Onboarding Status', 'Pet type', 'Vehicle type', 'Unit requires move-in coordination', 'Unit', 'Record status', 'Lease type', 'Property'];
+  const PRES = ['is on record', 'is not on record'], COPS = ['is equal to', 'is not equal to'].concat(PRES), CMATCH = { any: 'Any condition is true', all: 'All conditions are true' };
+  const INIT = { c1: [['Onboarding Status', 'is equal to', 'Complete']], w1: [['Onboarding Status', 'is equal to', 'Complete']], cp: [['Pet type', 'is equal to', 'Cat']], cv: [['Vehicle type', 'is equal to', 'Car']] };
   const condState = new Map(); let curCond = null;
   function condOf(node) {
     if (!condState.has(node)) {
@@ -856,12 +856,13 @@
     return condState.get(node);
   }
   /* what each field can be compared with: a fixed list of choices, or free text (null) */
-  const CVALUES = { 'Onboarding Status': ['Complete', 'Sent', 'In progress', 'Not started', 'Overdue'], 'Prospect has a pet': ['Yes', 'No'], 'Prospect has a vehicle': ['Yes', 'No'], 'Unit requires move-in coordination': ['Yes', 'No'], 'Record status': ['Active', 'Inactive'], 'Lease type': ['Fixed term', 'Month-to-month'], 'Unit': null, 'Property': null };
+  const CVALUES = { 'Onboarding Status': ['Complete', 'Sent', 'In progress', 'Not started', 'Overdue'], 'Pet type': ['Cat', 'Dog', 'Bird', 'Other'], 'Vehicle type': ['Car', 'Truck', 'Motorcycle', 'Other'], 'Unit requires move-in coordination': ['Yes', 'No'], 'Record status': ['Active', 'Inactive'], 'Lease type': ['Fixed term', 'Month-to-month'], 'Unit': null, 'Property': null };
   const optsFor = t => CVALUES[t.field] ? (CVALUES[t.field].includes(t.val) ? CVALUES[t.field] : CVALUES[t.field].concat(t.val)) : null;
   const firstVal = f => CVALUES[f] ? CVALUES[f][0] : '';
   /* plain-language wording for yes/no fields, e.g. "prospect has a pet" / "prospect has no pet" */
-  const YES = { 'Prospect has a pet': ['prospect has a pet', 'prospect has no pet'], 'Prospect has a vehicle': ['prospect has a vehicle', 'prospect has no vehicle'], 'Unit requires move-in coordination': ['unit requires move-in coordination', "unit doesn't require move-in coordination"] };
+  const YES = { 'Unit requires move-in coordination': ['unit requires move-in coordination', "unit doesn't require move-in coordination"] };
   function phrase(t) {
+    if (PRES.includes(t.op)) return t.field.toLowerCase() + ' ' + t.op;
     if (YES[t.field] && (t.val === 'Yes' || t.val === 'No')) return YES[t.field][(t.val === 'Yes') === (t.op === 'is equal to') ? 0 : 1];
     return t.field.toLowerCase() + ' ' + t.op + ' ' + (t.val || '…');
   }
@@ -903,7 +904,7 @@
     paneCond.innerHTML = headHtml('call-split', 'cond', 'Condition', text, delAttr(node)) +
       '<div class="ag-sec ag-sec--wu"><div class="ag-sec__head rmx-type-paragraph-s-semibold">Condition</div><div class="ag-sec__body"><div class="ag-fieldgrp">' + L('If') +
       c.tests.map((t, i) => (i ? '<div class="ag-andor" role="group" aria-label="Match">' + ['all', 'any'].map(m => '<button type="button" class="ag-andor__btn rmx-type-label-s-regular" data-act="match" data-m="' + m + '" aria-pressed="' + (c.match === m) + '">' + (m === 'all' ? 'AND' : 'OR') + '</button>').join('') + '</div>' : '') + '<div class="ag-test" data-i="' + i + '">' + (i ? '<button type="button" class="ag-test__x" data-act="del-test" aria-label="Remove condition">' + ic('close') + '</button>' : '') + dd('', t.field, CFIELDS.includes(t.field) ? CFIELDS : CFIELDS.concat(t.field), 'field') +
-        '<div class="ag-test__row">' + dd('', t.op, COPS, 'op') + (optsFor(t) ? dd('', t.val, optsFor(t), 'val') : '<div class="rmx-field" data-rmx-component="Input Field"><div class="rmx-field__box"><input type="text" data-k="val" value="' + esc(t.val) + '" placeholder="Enter a value" aria-label="Value"></div></div>') + '</div></div>').join('') +
+        '<div class="ag-test__row">' + dd('', t.op, COPS, 'op') + (PRES.includes(t.op) ? '' : optsFor(t) ? dd('', t.val, optsFor(t), 'val') : '<div class="rmx-field" data-rmx-component="Input Field"><div class="rmx-field__box"><input type="text" data-k="val" value="' + esc(t.val) + '" placeholder="Enter a value" aria-label="Value"></div></div>') + '</div></div>').join('') +
       '<button type="button" class="ag-link rmx-type-label-m-regular ag-addtest" data-act="add-test">' + ic('add') + 'Add condition</button></div>' +
       (simpleWait ? '' : '<div class="ag-fieldgrp">' + chk('wait-on', 'Wait before checking', waits) + (waits ? '<div class="ag-after"><div class="rmx-field" data-rmx-component="Input Field"><div class="rmx-field__box"><input type="number" min="1" data-k="after-n" value="' + esc(c.after.n) + '" aria-label="Wait before checking"></div></div>' + dd('', c.after.unit, ['minutes', 'hours', 'days'], 'after-unit') + '</div>' : '') + '</div>') +
       '<div class="ag-fieldgrp">' + L('Then') + routeDd(node, 'yes') + routeDd(node, 'no') + '</div></div></div>' +
@@ -970,7 +971,7 @@
       }
       if (k === 'after-unit') { if (isWU(curCond)) { curCond.dataset.waitUnit = v; setSummary(); return; } c.after.unit = v; }
       else if (k === 'match') c.match = v === CMATCH.all ? 'all' : 'any';
-      else if (row) { const t = c.tests[+row.dataset.i]; t[k] = v; if (k === 'field') { t.val = firstVal(v); setSummary(); renderCondition(curCond); return; } }
+      else if (row) { const t = c.tests[+row.dataset.i], prev = t[k]; t[k] = v; if (k === 'field') { t.val = firstVal(v); setSummary(); renderCondition(curCond); return; } if (k === 'op' && (PRES.includes(v) !== PRES.includes(prev))) { if (!PRES.includes(v) && !t.val) t.val = firstVal(t.field); setSummary(); renderCondition(curCond); return; } }
       setSummary(); return;
     }
     const a = e.target.closest('[data-act]');
@@ -1185,8 +1186,8 @@
 (() => {
   const $ = (q, r) => (r || document).querySelector(q), $$ = (q, r) => [...(r || document).querySelectorAll(q)];
   const pane = $('[data-ag-pane="milestone"]'); if (!pane) return;
-  const FIELDS = ['Onboarding Status', 'Prospect has a pet', 'Prospect has a vehicle', 'Unit requires move-in coordination', 'Unit', 'Record status', 'Lease type', 'Property'], OPS = ['is equal to', 'is not equal to'];
-  const VALS = { 'Onboarding Status': ['Not started', 'Sent', 'In progress', 'Complete', 'Overdue'], 'Prospect has a pet': ['Yes', 'No'], 'Prospect has a vehicle': ['Yes', 'No'], 'Unit requires move-in coordination': ['Yes', 'No'], 'Record status': ['Active', 'Inactive'], 'Lease type': ['Fixed term', 'Month-to-month'] };
+  const FIELDS = ['Onboarding Status', 'Pet type', 'Vehicle type', 'Unit requires move-in coordination', 'Unit', 'Record status', 'Lease type', 'Property'], OPS = ['is equal to', 'is not equal to', 'is on record', 'is not on record'], PRES = ['is on record', 'is not on record'];
+  const VALS = { 'Onboarding Status': ['Not started', 'Sent', 'In progress', 'Complete', 'Overdue'], 'Pet type': ['Cat', 'Dog', 'Bird', 'Other'], 'Vehicle type': ['Car', 'Truck', 'Motorcycle', 'Other'], 'Unit requires move-in coordination': ['Yes', 'No'], 'Record status': ['Active', 'Inactive'], 'Lease type': ['Fixed term', 'Month-to-month'] };
   const st = new Map(); let cur = null;
   const esc = t => { const d = document.createElement('div'); d.textContent = t == null ? '' : t; return d.innerHTML; };
   const ic = n => '<svg class="rmx-icon"><use href="#' + n + '"></use></svg>';
@@ -1202,7 +1203,7 @@
       '<div class="ag-sec ag-sec--wu"><div class="ag-sec__head rmx-type-paragraph-s-semibold">Condition</div><div class="ag-sec__body"><div class="ag-fieldgrp"><span class="rmx-field__label">Start here when</span>' +
       s.tests.map((t, i) => (i ? '<div class="ag-andor" role="group" aria-label="Match">' + ['all', 'any'].map(m => '<button type="button" class="ag-andor__btn rmx-type-label-s-regular" data-act="ms-match" data-m="' + m + '" aria-pressed="' + (s.match === m) + '">' + (m === 'all' ? 'AND' : 'OR') + '</button>').join('') + '</div>' : '') +
         '<div class="ag-test" data-i="' + i + '">' + (i ? '<button type="button" class="ag-test__x" data-act="ms-del-test" aria-label="Remove condition">' + ic('close') + '</button>' : '') + dd('', t.field, FIELDS.includes(t.field) ? FIELDS : FIELDS.concat(t.field), 'ms-field') +
-        '<div class="ag-test__row">' + dd('', t.op, OPS, 'ms-op') + (optsFor(t) ? dd('', t.val, optsFor(t), 'ms-val') : '<div class="rmx-field" data-rmx-component="Input Field"><div class="rmx-field__box"><input type="text" data-k="ms-valtext" value="' + esc(t.val) + '" placeholder="Enter a value" aria-label="Value"></div></div>') + '</div></div>').join('') +
+        '<div class="ag-test__row">' + dd('', t.op, OPS, 'ms-op') + (PRES.includes(t.op) ? '' : optsFor(t) ? dd('', t.val, optsFor(t), 'ms-val') : '<div class="rmx-field" data-rmx-component="Input Field"><div class="rmx-field__box"><input type="text" data-k="ms-valtext" value="' + esc(t.val) + '" placeholder="Enter a value" aria-label="Value"></div></div>') + '</div></div>').join('') +
       '<button type="button" class="ag-link rmx-type-label-m-regular ag-addtest" data-act="ms-add-test">' + ic('add') + 'Add condition</button></div></div></div>' +
       '<div class="ag-sec" data-ag-connsec></div>';
     if (window.agRenderConns) window.agRenderConns(node, $('[data-ag-connsec]', pane));
@@ -1228,7 +1229,7 @@
     if (o) {
       const d = o.closest('[data-ag-dd]'), v = o.dataset.value, k = d.dataset.k, test = s.tests[+d.closest('.ag-test').dataset.i]; closeAll();
       if (k === 'ms-field') { test.field = v; test.val = VALS[v] ? VALS[v][0] : ''; window.renderMilestone(cur); return; }
-      if (k === 'ms-op') test.op = v; if (k === 'ms-val') test.val = v;
+      if (k === 'ms-op') { const was = PRES.includes(test.op); test.op = v; if (was !== PRES.includes(v)) { if (!test.val) test.val = VALS[test.field] ? VALS[test.field][0] : ''; window.renderMilestone(cur); return; } } if (k === 'ms-val') test.val = v;
       $('[data-ag-value]', d).textContent = v; $$('[data-value]', d).forEach(x => x.removeAttribute('aria-selected')); o.setAttribute('aria-selected', 'true');
     }
   });
