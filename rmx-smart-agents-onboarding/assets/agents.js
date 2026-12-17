@@ -13,6 +13,11 @@
   }
   function link(a, b) {
     const A = box(N(a)), B = box(N(b)), y1 = A.b, y2 = B.t, d = y2 - y1;
+    /* the target sits above the source (an exit that rejoins a step beside an earlier one): out of the side, then up into the bottom of the target */
+    if (B.b < A.t - 4 && (B.cx < A.l - 20 || B.cx > A.r + 20)) {
+      const sx = B.cx < A.l ? -1 : 1, x1 = sx < 0 ? A.l : A.r, y = A.cy, r = Math.min(12, Math.abs(x1 - B.cx) / 2, (y - B.b) / 2);
+      return { mx: (x1 + B.cx) / 2, my: y, d: 'M' + x1 + ' ' + y + 'H' + (B.cx - sx * r) + 'Q' + B.cx + ' ' + y + ' ' + B.cx + ' ' + (y - r) + 'V' + B.b };
+    }
     /* side by side (the "No" branch): one horizontal line across */
     const vlo = Math.max(A.t, B.t) + 8, vhi = Math.min(A.b, B.b) - 8;
     if (vlo <= vhi && (B.l >= A.r || A.l >= B.r)) { const y = Math.min(vhi, Math.max(vlo, (A.b - A.t <= B.b - B.t) ? A.cy : B.cy)), x1 = B.l >= A.r ? A.r : A.l, x2 = B.l >= A.r ? B.l : B.r; return { d: 'M' + x1 + ' ' + y + 'H' + x2, mx: (x1 + x2) / 2, my: y }; }
@@ -25,12 +30,12 @@
     const merging = edges.filter(e => e.b === b && !e.loop && !isBack(e) && !e.hidden).length > 1;
     const ym = merging ? y2 - 36 : y1 + d / 2;
     const r = Math.max(0, Math.min(12, Math.abs(x2 - x1) / 2, ym - y1, y2 - ym));
-    return { mx: merging ? x1 : (x1 + x2) / 2, my: merging ? (y1 + ym) / 2 : ym, d: 'M' + x1 + ' ' + y1 + 'V' + (ym - r) + 'Q' + x1 + ' ' + ym + ' ' + (x1 + sx * r) + ' ' + ym + 'H' + (x2 - sx * r) + 'Q' + x2 + ' ' + ym + ' ' + x2 + ' ' + (ym + r) + 'V' + y2 };
+    return { mx: (x1 + x2) / 2, my: ym, d: 'M' + x1 + ' ' + y1 + 'V' + (ym - r) + 'Q' + x1 + ' ' + ym + ' ' + (x1 + sx * r) + ' ' + ym + 'H' + (x2 - sx * r) + 'Q' + x2 + ' ' + ym + ' ' + x2 + ' ' + (ym + r) + 'V' + y2 };
   }
   /* the workflow's connections: what the chart draws AND what the inspector lists */
   const edges = (JSON.parse(($('[data-ag-flow]').dataset.edges) || 'null') || [['t1', 'onb'], ['onb', 'w1'], ['w1', 'n', '', 'met'], ['w1', 'r1', '', 'timeout']])   /* a screen can set its own with data-edges on the flow */
     .map(e => ({ a: e[0], b: e[1], loop: e[2] === 'loop', hidden: e[2] === 'hidden', back: e[2] === 'back', label: e[3] || '' }));   /* hidden: a real connection that is listed but not drawn; label: Yes / No out of a condition */
-  const EXITS = { met: 'Condition met', timeout: 'Timeout', limit: 'Repeats used up' };   /* the two exits of a Wait until */
+  const EXITS = { met: 'Condition met', timeout: 'Timeout', limit: 'Timeout' };   /* the two exits of a Wait until */
   const labTxt = (l, n) => {
     return EXITS[l] || l.charAt(0).toUpperCase() + l.slice(1);
   };
@@ -941,7 +946,8 @@
       '<div class="ag-fieldgrp">' + L('Until') + dd('', wuEvent(node), WU_EVENTS(), 'wevent') + '</div>' +
       '<div class="ag-fieldgrp">' + L(evd ? 'Or up to (optional)' : 'Or up to') + '<div class="ag-after"><div class="rmx-field" data-rmx-component="Input Field"><div class="rmx-field__box"><input type="number" min="1" step="1" data-k="after-n" value="' + esc(node.dataset.waitN || '') + '"' + (evd ? ' placeholder="No time limit"' : '') + ' aria-label="Maximum time to wait"></div></div>' + dd('', node.dataset.waitUnit || 'days', WU_UNITS, 'after-unit') + '</div>' +
       (wuErr(node) ? '<span class="ag-fielderr rmx-type-label-s-regular" data-err>' + wuErr(node) + '</span>' : '') + '</div>' +
-      (evd && (routeOf(node, 'timeout') ? isBack(routeOf(node, 'timeout')) : false) ? '<div class="ag-fieldgrp">' + L('Repeat up to (times)') + '<div class="rmx-field" data-rmx-component="Input Field"><div class="rmx-field__box"><input type="number" min="1" step="1" data-k="ev-max" value="' + esc(node.dataset.max || '') + '" placeholder="No limit" aria-label="Repeat up to"></div></div><span class="ag-after__hint rmx-type-label-s-regular">Each Timeout goes back and waits again. When the repeats are used up it takes the path below.</span></div>' : '') +
+      (evd && node.dataset.waitN && edges.some(f => f.b === node.dataset.node && !f.loop) ? '<div class="ag-fieldgrp">' + chk('ev-rep', 'Repeat when it times out', repeats(node)) +
+        (repeats(node) ? '<div class="rmx-field" data-rmx-component="Input Field"><span class="rmx-field__label">Repeat up to (times)</span><div class="rmx-field__box"><input type="number" min="1" step="1" data-k="ev-max" value="' + esc(node.dataset.max || '') + '" placeholder="No limit" aria-label="Repeat up to"></div></div><span class="ag-after__hint rmx-type-label-s-regular">Timeout goes back to the step you choose below and waits again. When the repeats are used up it takes the last path.</span>' : '') + '</div>' : '') +
       (evd ? '<div class="ag-fieldgrp">' + chk('ms-on', 'Mark as milestone', node.classList.contains('is-milestone')) + '<p class="ag-ms__help rmx-type-label-s-regular">Records that already reached this event start here.</p></div>' : '') +
       '<div class="ag-fieldgrp">' + L('Then') + routeDd(node, 'met') + (evd && !node.dataset.waitN ? '' : routeDd(node, 'timeout')) + (evd && routeOf(node, 'timeout') && isBack(routeOf(node, 'timeout')) ? routeDd(node, 'limit') : '') + '</div></div></div>' +
       '<div class="ag-sec" data-ag-connsec></div>';
@@ -962,6 +968,21 @@
     draw();
   };
   $$('.ag-node--waituntil').forEach(paintWU);
+  /* Event delay: Repeat turns the Timeout path into a loop back to the step before the Event; the path it had becomes "Repeats used up" */
+  const repeats = node => { const t = routeOf(node, 'timeout'); return !!t && isBack(t); };
+  function setRepeat(node, on) {
+    const id = node.dataset.node, t = routeOf(node, 'timeout'), lim = routeOf(node, 'limit');
+    if (on) {
+      const src = edges.find(f => f.b === id && !f.loop && f.a !== id); if (!src) return;
+      if (t) { const prev = t.b; if (prev !== src.a) { t.b = src.a; if (!lim) edges.push({ a: id, b: prev, loop: false, hidden: false, label: 'limit' }); } }
+      else edges.push({ a: id, b: src.a, loop: false, hidden: false, label: 'timeout' });
+      if (!node.dataset.max) node.dataset.max = '2';
+    } else {
+      if (t && lim) { t.b = lim.b; edges.splice(edges.indexOf(lim), 1); } else if (lim) edges.splice(edges.indexOf(lim), 1);
+      delete node.dataset.max;
+    }
+    draw(); renderCondition(node);
+  }
   /* an Event can be marked as a milestone: it gets a flag badge */
   function setEventMs(node, on) {
     node.classList.toggle('is-milestone', on); let b = $('.ag-msbadge', node);
@@ -985,6 +1006,7 @@
     condOf(curCond).tests[+row.dataset.i].val = e.target.value; setSummary();
   });
   paneCond.addEventListener('rmx:change', e => {   /* "Wait before checking": ticking it shows the amount and unit */
+    const rp = e.target.closest('[data-k="ev-rep"]'); if (rp && curCond) { setRepeat(curCond, !!e.detail.checked); return; }
     const m = e.target.closest('[data-k="ms-on"]'); if (m && curCond) { setEventMs(curCond, !!e.detail.checked); return; }
     const k = e.target.closest('[data-k="wait-on"]'); if (!k || isWU(curCond)) return;
     const c = condOf(curCond); c.after.n = e.detail.checked ? (+c.after.n > 0 ? c.after.n : '1') : ''; setSummary(); renderCondition(curCond);
@@ -1005,7 +1027,9 @@
         if (v === 'Continue to next step') { const k = edges.indexOf(e); if (k >= 0) edges.splice(k, 1); renderConns(curCond, $('[data-ag-connsec]', paneCond)); draw(); return; }
         if (id) { if (e) e.b = id; else edges.push({ a: curCond.dataset.node, b: id, loop: false, hidden: false, label: lab }); }
         if (isWU(curCond)) placeBeside(curCond, 'timeout', 'met'); else placeBeside(curCond);
-        renderConns(curCond, $('[data-ag-connsec]', paneCond)); draw(); return;
+        renderConns(curCond, $('[data-ag-connsec]', paneCond)); draw();
+        if (evd && isWU(curCond) && lab === 'timeout') renderCondition(curCond);   /* pointing Timeout back at an earlier step makes it a repeat: show the repeat count */
+        return;
       }
       if (k === 'after-unit') { if (isWU(curCond)) { curCond.dataset.waitUnit = v; setSummary(); return; } c.after.unit = v; }
       else if (k === 'match') c.match = v === CMATCH.all ? 'all' : 'any';
