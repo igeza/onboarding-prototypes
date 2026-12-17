@@ -958,7 +958,7 @@
       (wuErr(node) ? '<span class="ag-fielderr rmx-type-label-s-regular" data-err>' + wuErr(node) + '</span>' : '') + '</div>' +
       (evd && node.dataset.waitN && edges.some(f => f.b === node.dataset.node && !f.loop) ? '<div class="ag-fieldgrp">' + chk('ev-rep', 'Repeat when it times out', repeats(node)) +
         (repeats(node) ? '<div class="rmx-field" data-rmx-component="Input Field"><span class="rmx-field__label">Repeat up to (times)</span><div class="rmx-field__box"><input type="number" min="1" step="1" data-k="ev-max" value="' + esc(node.dataset.max || '') + '" placeholder="No limit" aria-label="Repeat up to"></div></div><span class="ag-after__hint rmx-type-label-s-regular">Timeout goes back to the step you choose below and waits again. If the event still hasn’t happened after the last repeat, it takes the Timeout path.</span>' : '') + '</div>' : '') +
-      (evd ? '<div class="ag-fieldgrp">' + chk('ms-on', 'Mark as milestone', node.classList.contains('is-milestone')) + '<p class="ag-ms__help rmx-type-label-s-regular">Records that already reached this event start here.</p></div>' : '') +
+      (evd ? '<div class="ag-fieldgrp ag-fieldgrp--tight">' + chk('ms-on', 'Mark as milestone', node.classList.contains('is-milestone')) + '<p class="ag-ms__help rmx-type-label-s-regular">Records that already reached this event start here.</p></div>' : '') +
       '<div class="ag-fieldgrp">' + L('Then') + routeDd(node, 'met') + (evd && !node.dataset.waitN ? '' : routeDd(node, 'timeout')) + (evd && routeOf(node, 'timeout') && isBack(routeOf(node, 'timeout')) ? routeDd(node, 'limit') : '') + '</div></div></div>' +
       '<div class="ag-sec" data-ag-connsec></div>';
     renderConns(node, $('[data-ag-connsec]', paneCond));

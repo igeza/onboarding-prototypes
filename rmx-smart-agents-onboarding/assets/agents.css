@@ -627,3 +627,8 @@ body.is-connecting, body.is-connecting * { cursor: crosshair !important; user-se
 .ag-tag--stop { background: var(--ag-stop); }
 .ag-insp__ico--stop { color: var(--ag-stop); }
 .ag-insp__head--stop { --tone: var(--ag-stop); --tone-bg: var(--ag-stop-bg); --tone-line: var(--ag-stop-line); }
+
+/* hint under a checkbox: lines up with the checkbox label, lighter text */
+.ag-fieldgrp > .ag-ms__help { margin-left: 28px; color: var(--text-tertiary, #6b7a8a); }
+.ag-sec--wu .ag-fieldgrp--tight { margin-top: calc(-1 * var(--spacing-sm, 8px)); }   /* the two checkboxes sit close together */
+.ag-fieldgrp--tight > .ag-ms__help { margin-top: -12px; }   /* 4px below the checkbox label */
