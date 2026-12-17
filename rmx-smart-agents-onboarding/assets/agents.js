@@ -140,7 +140,18 @@
     sizeWrap(); draw();
     canvas.scrollLeft = px * z / 100 - cx; canvas.scrollTop = py * z / 100 - cy;
   }
-  $$('[data-ag-zoom]').forEach(b => b.addEventListener('click', () => { const d = +b.dataset.agZoom; setZoom(d === 0 ? 100 : z + d); }));
+  /* Fit: zoom out (never in past 100%) so the whole diagram is on screen, then scroll it to the top left of what is shown */
+  function fitAll() {
+    const nodes = $$('.ag-node, .ag-step', stage); if (!nodes.length) return;
+    const sr = stage.getBoundingClientRect(); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    nodes.forEach(n => { const r = n.getBoundingClientRect(); x0 = Math.min(x0, (r.left - sr.left) / (z / 100)); y0 = Math.min(y0, (r.top - sr.top) / (z / 100)); x1 = Math.max(x1, (r.right - sr.left) / (z / 100)); y1 = Math.max(y1, (r.bottom - sr.top) / (z / 100)); });
+    const pad = 32, cr = canvas.getBoundingClientRect();
+    const nz = Math.floor(Math.min(100, Math.max(ZMIN, Math.min((cr.width - 2 * pad) / (x1 - x0), (cr.height - 2 * pad) / (y1 - y0)) * 100)));
+    z = nz; stage.style.transform = 'scale(' + z / 100 + ')'; val.textContent = z + '%'; sizeWrap(); draw();
+    canvas.scrollLeft = x0 * z / 100 - pad - Math.max(0, (cr.width - 2 * pad - (x1 - x0) * z / 100) / 2);
+    canvas.scrollTop = y0 * z / 100 - pad;
+  }
+  $$('[data-ag-zoom]').forEach(b => b.addEventListener('click', () => { const d = +b.dataset.agZoom; if (d === 0) fitAll(); else setZoom(z + d); }));
   /* trackpad pinch (a wheel event with ctrlKey) and Ctrl/Cmd + mouse wheel */
   canvas.addEventListener('wheel', e => {
     if (!(e.ctrlKey || e.metaKey)) return;
