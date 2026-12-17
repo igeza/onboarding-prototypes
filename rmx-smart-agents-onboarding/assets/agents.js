@@ -292,14 +292,14 @@
   const msTarget = () => { const sStep = $('.ag-step.is-selected'), sel = (sStep && sStep.closest('.ag-node')) || $('.ag-node.is-selected'); if (sel) return sel; return $$('.ag-node[data-node]').filter(n => !n.classList.contains('ag-node--condition') && !n.classList.contains('ag-node--waituntil') && !n.classList.contains('ag-node--notify') && !inBranch(n.dataset.node)).pop() || null; };   /* nothing selected: the end of the main path */
   const msBlocked = () => { const t = msTarget(); return !t || t.classList.contains('ag-node--condition') || t.classList.contains('ag-node--waituntil') || inBranch(t.dataset.node) || edges.some(e => e.a === t.dataset.node && e.label); };
   /* Event delay: an Event already has its own time limit, so it never leads straight into a Delay */
-  const noDelayFor = (from, to) => 'eventDelay' in $('[data-ag-flow]').dataset && from.classList.contains('ag-node--waituntil') && to.classList.contains('ag-node--wait') && !to.classList.contains('ag-node--waituntil');
+  const noDelayFor = (from, to) => false && 'eventDelay' in $('[data-ag-flow]').dataset && from.classList.contains('ag-node--waituntil') && to.classList.contains('ag-node--wait') && !to.classList.contains('ag-node--waituntil');
   const DELAY_OFF = 'An Event already has its own time limit, so a Delay can\u2019t follow it.';
   const eventSelected = () => { const q = $('.ag-node.is-selected'); return !!q && q.classList.contains('ag-node--waituntil'); };
-  function syncDelayTool() { const off = 'eventDelay' in $('[data-ag-flow]').dataset && eventSelected(); $$('[data-lib-add="Delay"]').forEach(b => { b.disabled = off; b.draggable = !off; b.title = off ? DELAY_OFF : ''; }); }
+  function syncDelayTool() { const off = false; $$('[data-lib-add="Delay"]').forEach(b => { b.disabled = off; b.draggable = !off; b.title = off ? DELAY_OFF : ''; }); }
   const MS_HELP = 'Lets records that already meet a condition start here.', MS_OFF = 'Main path only. Select a step on the main path, not one inside a branch or a condition.';
   function syncMilestoneTool() { syncDelayTool(); const off = msBlocked(); $$('[data-lib-add="Milestone"]').forEach(b => { b.disabled = off; b.draggable = !off; b.title = off ? MS_OFF : MS_HELP; }); }
   function addNode(type) {
-    const d = LIBNODES[type]; if (!d || (type === 'Trigger' && hasTrigger()) || (type === 'Milestone' && msBlocked()) || (type === 'Delay' && 'eventDelay' in $('[data-ag-flow]').dataset && eventSelected())) return;
+    const d = LIBNODES[type]; if (!d || (type === 'Trigger' && hasTrigger()) || (type === 'Milestone' && msBlocked()) || false) return;
     const id = 'x' + (++nodeSeq), el = document.createElement('div');
     el.className = 'ag-node ag-node--' + d.cls; el.dataset.node = id;
     if (d.cls.indexOf('wait') === 0) { el.dataset.waitN = '7'; el.dataset.waitUnit = 'days'; }
