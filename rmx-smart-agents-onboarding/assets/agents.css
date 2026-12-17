@@ -456,7 +456,7 @@ body.ag-resizing { cursor: col-resize; user-select: none; }
 
 /* Wait until: two labelled exits, inline errors */
 .ag-edgelabel--exit { text-transform: none; }
-.ag-node--waituntil { width: 232px; }
+.ag-node--waituntil { width: 214px; }   /* the same width as the other steps */
 .ag-node__err, .ag-fielderr { color: var(--text-error); }
 .ag-node__err { display: block; margin-top: var(--spacing-xs); }
 .ag-node--waituntil.has-error { border-color: var(--text-error); }
@@ -609,11 +609,21 @@ body.is-connecting, body.is-connecting * { cursor: crosshair !important; user-se
 .ag-msbadge { background: #fff; border: 1px solid var(--ag-event-line); }
 
 /* a step that ends the flow */
-.ag-node--stop { flex-direction: row; align-items: center; gap: 6px; width: auto; min-height: 32px; padding: 4px 12px; border-radius: 16px; background: var(--bg-secondary, #eef1f4); border-color: #c9d0d6; cursor: default; }
-.ag-node--stop svg { width: 16px; height: 16px; color: var(--icon-quaternary); flex: none; }
-.ag-flow .ag-node.ag-node--stop { flex-direction: row; }
 
 /* arrow heads at the end of every line */
 .ag-wires { color: var(--icon-primary); }
 .ag-wires path[d] { marker-end: url(#ag-arrow); }
 .ag-wires marker path { fill: currentColor; stroke: none; stroke-dasharray: none; marker-end: none; }
+
+:root { --ag-stop: #5b6673; --ag-stop-bg: #eef1f4; --ag-stop-line: #c9d0d6; }
+.ag-ico--stop { background: var(--ag-stop); }
+.ag-node--stop { display: inline-flex; align-items: center; gap: var(--spacing-xs); width: auto; padding: 4px 12px 4px 8px; background: var(--ag-stop-bg); border: 1px solid var(--ag-stop-line); border-radius: var(--radius-sm); cursor: pointer; box-shadow: none; }
+.ag-node--stop > svg { width: 16px; height: 16px; flex: none; color: var(--ag-stop); }
+.ag-node--stop .ag-node__text { color: var(--ag-stop); white-space: nowrap; }
+.ag-node--stop.is-selected { border-color: var(--ag-stop); }
+.ag-flow .ag-node.ag-node--stop { display: inline-flex; flex-direction: row; flex-wrap: nowrap; align-items: center; justify-content: center; width: auto; min-width: 0; height: 32px; padding: 0 14px 0 10px; border-radius: var(--radius-sm); }
+.ag-flow .ag-node.ag-node--stop > svg { margin: 0; }
+.ag-flow .ag-node.ag-node--stop .ag-node__text { line-height: 1; }
+.ag-tag--stop { background: var(--ag-stop); }
+.ag-insp__ico--stop { color: var(--ag-stop); }
+.ag-insp__head--stop { --tone: var(--ag-stop); --tone-bg: var(--ag-stop-bg); --tone-line: var(--ag-stop-line); }

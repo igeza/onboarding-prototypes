@@ -54,7 +54,7 @@
     let d = edges.map(e => {
       if (e.hidden) return '';
       if (isBack(e)) {
-        const O = box(N(e.a)), T = box(N(e.b)), r = 12, mx0 = N(e.a).dataset.max, txt = +mx0 > 0 ? 'up to ' + (+mx0) + ' times' : 'repeat';
+        const O = box(N(e.a)), T = box(N(e.b)), r = 12, mx0 = N(e.a).dataset.max, txt = +mx0 > 0 ? (N(e.a).classList.contains('ag-node--waituntil') ? 'repeat up to ' : 'up to ') + (+mx0) + ' times' : 'repeat';
         if (O.t > T.b - 8) {   /* the source is below its target: out of its right side, up the right, into the target's right side */
           const xr = Math.max(O.r, T.r) + 32, y1 = O.cy, y2 = T.cy;
           lab += '<span class="ag-edgelabel rmx-type-label-s-regular" style="left:' + xr + 'px;top:' + (y1 + y2) / 2 + 'px">' + txt + '</span>';
@@ -157,8 +157,9 @@
   const paneOnb = $('[data-ag-pane="onboarding"]'), paneStep = $('[data-ag-pane="step"]'), paneTrig = $('[data-ag-pane="trigger"]'), paneCond = $('[data-ag-pane="condition"]'), paneNote = $('[data-ag-pane="notify"]');
   const paneWait = document.createElement('div'); paneWait.className = 'ag-pane'; paneWait.dataset.agPane = 'wait'; paneWait.hidden = true; paneNote.after(paneWait);
   const paneMs = document.createElement('div'); paneMs.className = 'ag-pane'; paneMs.dataset.agPane = 'milestone'; paneMs.hidden = true; paneWait.after(paneMs);
+  const paneStop = document.createElement('div'); paneStop.className = 'ag-pane'; paneStop.dataset.agPane = 'stop'; paneStop.hidden = true; paneMs.after(paneStop);
   let curOnb = N('onb');
-  function showPane(which) { placePlus(); paneOnb.hidden = which !== 'onboarding'; paneStep.hidden = which !== 'step'; paneTrig.hidden = which !== 'trigger'; paneCond.hidden = which !== 'condition'; paneNote.hidden = which !== 'notify'; paneWait.hidden = which !== 'wait'; paneMs.hidden = which !== 'milestone'; $('.ag-work').classList.toggle('is-noinsp', which === 'none'); updateBar(); }
+  function showPane(which) { placePlus(); paneOnb.hidden = which !== 'onboarding'; paneStep.hidden = which !== 'step'; paneTrig.hidden = which !== 'trigger'; paneCond.hidden = which !== 'condition'; paneNote.hidden = which !== 'notify'; paneWait.hidden = which !== 'wait'; paneMs.hidden = which !== 'milestone'; paneStop.hidden = which !== 'stop'; $('.ag-work').classList.toggle('is-noinsp', which === 'none'); updateBar(); }
   function clearSel() { $$('.ag-step, .ag-node').forEach(x => x.classList.remove('is-selected')); }
   function selectOnb(n, stepEl) {
     curOnb = n; if (!stepEl) renderOnbPane(n);
@@ -179,6 +180,7 @@
     else if (n.classList.contains('ag-node--condition')) { n.classList.add('is-selected'); renderCondition(n); showPane('condition'); }
     else if (n.classList.contains('ag-node--notify')) { n.classList.add('is-selected'); renderNotify(n); showPane('notify'); }
     else if (n.classList.contains('ag-node--milestone')) { n.classList.add('is-selected'); renderMilestone(n); showPane('milestone'); }
+    else if (n.classList.contains('ag-node--stop')) { n.classList.add('is-selected'); renderStop(n); showPane('stop'); }
     else if (n.classList.contains('ag-node--waituntil')) { n.classList.add('is-selected'); renderCondition(n); showPane('condition'); }
     else if (n.classList.contains('ag-node--wait')) { n.classList.add('is-selected'); renderWait(n); showPane('wait'); }
     else { n.classList.add('is-selected'); showPane('none'); }
@@ -267,6 +269,7 @@
     Wait: { cls: 'wait', icon: 'pause-circle', tag: 'Wait', text: 'Wait 7 days' },
     Event: { cls: 'wait', icon: 'hourglass', tag: 'Event', text: 'Onboarding is completed' },
     Delay: { cls: 'wait', icon: 'pause-circle', tag: 'Delay', text: 'Delay 7 days' },
+    Stop: { cls: 'stop', icon: 'close', tag: 'Stop', text: 'Stop' },
     Milestone: { cls: 'milestone', icon: 'flag-outline', tag: 'Milestone', text: 'Milestone' },
     RMR: { cls: 'onboarding', icon: 'onboarding-mark', tag: 'Send to RMR', text: 'Send New Onboarding' }
   };
@@ -305,7 +308,8 @@
     if (d.cls === 'onboarding') {
       el.setAttribute('data-ag-onb', '');
       el.innerHTML = tagrow + '<div class="ag-node__titles"><span class="ag-node__text rmx-type-paragraph-s-semibold">' + d.text + '</span><span class="ag-node__sub rmx-type-label-s-regular">To rmResident Portal</span></div><div class="ag-node__steps"></div>';
-    } else if (d.cls === 'milestone') el.innerHTML = ic('flag-outline', '') + '<span class="ag-node__text rmx-type-paragraph-s-semibold">' + (d.text + (() => { const k = $$('.ag-node--milestone').length; return k ? ' ' + (k + 1) : ''; })()) + '</span>';
+    } else if (d.cls === 'stop') el.innerHTML = ic('close', '') + '<span class="ag-node__text rmx-type-paragraph-s-semibold">' + d.text + '</span>';
+    else if (d.cls === 'milestone') el.innerHTML = ic('flag-outline', '') + '<span class="ag-node__text rmx-type-paragraph-s-semibold">' + (d.text + (() => { const k = $$('.ag-node--milestone').length; return k ? ' ' + (k + 1) : ''; })()) + '</span>';
     else el.innerHTML = tagrow + '<span class="ag-node__text rmx-type-paragraph-s-semibold">' + d.text + '</span>';
     /* with something selected, the new step goes in line directly after it, taking over its outgoing connections; with nothing selected it waits at the bottom */
     const sStep = $('.ag-step.is-selected'), sel = (sStep && sStep.closest('.ag-node')) || $('.ag-node.is-selected');
@@ -352,6 +356,12 @@
   /* one header for every inspector: icon, small grey type label, bold title, delete */
   function headHtml(icon, tone, kind, title, btn) {
     return '<div class="ag-insp__head ag-insp__head--two ag-insp__head--' + tone + '">' + ic(icon, 'ag-insp__ico ag-insp__ico--' + tone) + '<div class="ag-insp__titles"><span class="ag-insp__kind rmx-type-label-s-regular">' + esc(kind) + '</span><span class="ag-insp__title rmx-type-paragraph-s-semibold" data-ag-headname>' + esc(title) + '</span></div><button type="button" class="ag-trash" aria-label="Delete ' + esc(kind.toLowerCase()) + '" ' + btn + '>' + ic('delete-filled') + '</button></div>';
+  }
+  /* Stop: ends the flow here */
+  function renderStop(node) {
+    paneStop.innerHTML = headHtml('close', 'stop', 'Stop', $('.ag-node__text', node).textContent.trim(), delAttr(node)) +
+      '<div class="ag-sec" data-ag-connsec></div>';
+    renderConns(node, $('[data-ag-connsec]', paneStop));
   }
   const delAttr = n => 'data-act="del-node" data-del="' + n.dataset.node + '"';
   window.agDraw = () => draw(); window.agRenderConns = (n, sec) => renderConns(n, sec);
@@ -714,7 +724,7 @@
   const wuEvent = node => node.dataset.wevent || 'Onboarding is completed', WU_EVENTS = () => TRIG.Prospect.map(x => x[0]);   /* the same events as the Trigger dropdown */
   const wuCondText = node => { const f = TRIG.Prospect.find(x => x[0] === wuEvent(node)); return f ? f[1].replace(/^When /, '') : wuEvent(node).toLowerCase(); };
   const cap = x => x.charAt(0).toUpperCase() + x.slice(1);
-  const wuMax = node => (+node.dataset.waitN > 0 ? 'Or after ' + node.dataset.waitN + ' ' + wuUnit(+node.dataset.waitN, node.dataset.waitUnit || 'days') : '');   /* Event delay: the time limit is secondary */
+  const wuMax = node => (+node.dataset.waitN > 0 ? 'Within ' + node.dataset.waitN + ' ' + wuUnit(+node.dataset.waitN, node.dataset.waitUnit || 'days') : '');   /* Event delay: the time limit is secondary */
   const wuText = node => evd ? cap(wuCondText(node)) : 'Wait until ' + wuCondText(node) + ' or ' + (+node.dataset.waitN > 0 ? node.dataset.waitN : '[amount]') + ' ' + wuUnit(+node.dataset.waitN, node.dataset.waitUnit || 'days') + ' pass';
   function paintWU(node) {   /* the sentence on the card, and an inline error under it */
     $('.ag-node__text', node).textContent = wuText(node);
@@ -911,7 +921,7 @@
   const routeDd = (node, lab) => {
     const e = routeOf(node, lab), opts = $$('.ag-node[data-node]').filter(n => !noDelayFor(node, n)).map(n => n.dataset.node).filter(i => i !== node.dataset.node).map(nodeName);
     const wuExit = EXITS[lab] && lab !== 'limit' && isWU(node), CONT = 'Continue to next step';
-    return '<div class="ag-then"><span class="ag-edgelabel ag-then__chip' + (EXITS[lab] ? ' ag-edgelabel--exit' : '') + ' rmx-type-label-s-regular" data-exit="' + lab + '" data-tip="' + (lab === 'timeout' ? 'Timeout' : labTxt(lab, node)) + '">' + chipIcon(lab, node) + '</span>' + dd('', e ? nodeName(e.b) : (wuExit ? CONT : 'Choose a step'), wuExit ? [CONT].concat(opts) : opts, 'route-' + lab) + '</div>';
+    return '<div class="ag-then"><span class="ag-edgelabel ag-then__chip' + (EXITS[lab] ? ' ag-edgelabel--exit' : '') + ' rmx-type-label-s-regular" data-exit="' + lab + '" data-tip="' + (lab === 'timeout' ? (evd && e && isBack(e) ? 'Repeat' : 'Timeout') : labTxt(lab, node)) + '">' + chipIcon(lab, node) + '</span>' + dd('', e ? nodeName(e.b) : (wuExit ? CONT : 'Choose a step'), wuExit ? [CONT].concat(opts) : opts, 'route-' + lab) + '</div>';
   };
   /* With both a Yes and a No path, the No step moves to the side of the condition (as in the out of the box flow) so the two lines do not run down together */
   function placeBeside(cond, side, main) {
@@ -944,10 +954,10 @@
       '<div class="ag-sec ag-sec--wu"><div class="ag-sec__head rmx-type-paragraph-s-semibold">Settings</div><div class="ag-sec__body">' +
       (evd ? '' : dd('Wait', 'Until a condition', WMODES, 'wmode')) +
       '<div class="ag-fieldgrp">' + L('Until') + dd('', wuEvent(node), WU_EVENTS(), 'wevent') + '</div>' +
-      '<div class="ag-fieldgrp">' + L(evd ? 'Or up to (optional)' : 'Or up to') + '<div class="ag-after"><div class="rmx-field" data-rmx-component="Input Field"><div class="rmx-field__box"><input type="number" min="1" step="1" data-k="after-n" value="' + esc(node.dataset.waitN || '') + '"' + (evd ? ' placeholder="No time limit"' : '') + ' aria-label="Maximum time to wait"></div></div>' + dd('', node.dataset.waitUnit || 'days', WU_UNITS, 'after-unit') + '</div>' +
+      '<div class="ag-fieldgrp">' + L(evd ? 'Within (optional)' : 'Or up to') + '<div class="ag-after"><div class="rmx-field" data-rmx-component="Input Field"><div class="rmx-field__box"><input type="number" min="1" step="1" data-k="after-n" value="' + esc(node.dataset.waitN || '') + '"' + (evd ? ' placeholder="No time limit"' : '') + ' aria-label="Maximum time to wait"></div></div>' + dd('', node.dataset.waitUnit || 'days', WU_UNITS, 'after-unit') + '</div>' +
       (wuErr(node) ? '<span class="ag-fielderr rmx-type-label-s-regular" data-err>' + wuErr(node) + '</span>' : '') + '</div>' +
       (evd && node.dataset.waitN && edges.some(f => f.b === node.dataset.node && !f.loop) ? '<div class="ag-fieldgrp">' + chk('ev-rep', 'Repeat when it times out', repeats(node)) +
-        (repeats(node) ? '<div class="rmx-field" data-rmx-component="Input Field"><span class="rmx-field__label">Repeat up to (times)</span><div class="rmx-field__box"><input type="number" min="1" step="1" data-k="ev-max" value="' + esc(node.dataset.max || '') + '" placeholder="No limit" aria-label="Repeat up to"></div></div><span class="ag-after__hint rmx-type-label-s-regular">Timeout goes back to the step you choose below and waits again. When the repeats are used up it takes the last path.</span>' : '') + '</div>' : '') +
+        (repeats(node) ? '<div class="rmx-field" data-rmx-component="Input Field"><span class="rmx-field__label">Repeat up to (times)</span><div class="rmx-field__box"><input type="number" min="1" step="1" data-k="ev-max" value="' + esc(node.dataset.max || '') + '" placeholder="No limit" aria-label="Repeat up to"></div></div><span class="ag-after__hint rmx-type-label-s-regular">Timeout goes back to the step you choose below and waits again. If the event still hasn’t happened after the last repeat, it takes the Timeout path.</span>' : '') + '</div>' : '') +
       (evd ? '<div class="ag-fieldgrp">' + chk('ms-on', 'Mark as milestone', node.classList.contains('is-milestone')) + '<p class="ag-ms__help rmx-type-label-s-regular">Records that already reached this event start here.</p></div>' : '') +
       '<div class="ag-fieldgrp">' + L('Then') + routeDd(node, 'met') + (evd && !node.dataset.waitN ? '' : routeDd(node, 'timeout')) + (evd && routeOf(node, 'timeout') && isBack(routeOf(node, 'timeout')) ? routeDd(node, 'limit') : '') + '</div></div></div>' +
       '<div class="ag-sec" data-ag-connsec></div>';
@@ -968,7 +978,7 @@
     draw();
   };
   $$('.ag-node--waituntil').forEach(paintWU);
-  /* Event delay: Repeat turns the Timeout path into a loop back to the step before the Event; the path it had becomes "Repeats used up" */
+  /* Event delay: Repeat turns the Timeout path into a loop back to the step before the Event; the path it had becomes its final Timeout */
   const repeats = node => { const t = routeOf(node, 'timeout'); return !!t && isBack(t); };
   function setRepeat(node, on) {
     const id = node.dataset.node, t = routeOf(node, 'timeout'), lim = routeOf(node, 'limit');
