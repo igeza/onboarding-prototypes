@@ -30,12 +30,12 @@
   /* the workflow's connections: what the chart draws AND what the inspector lists */
   const edges = (JSON.parse(($('[data-ag-flow]').dataset.edges) || 'null') || [['t1', 'onb'], ['onb', 'w1'], ['w1', 'n', '', 'met'], ['w1', 'r1', '', 'timeout']])   /* a screen can set its own with data-edges on the flow */
     .map(e => ({ a: e[0], b: e[1], loop: e[2] === 'loop', hidden: e[2] === 'hidden', back: e[2] === 'back', label: e[3] || '' }));   /* hidden: a real connection that is listed but not drawn; label: Yes / No out of a condition */
-  const EXITS = { met: 'Condition met', timeout: 'Timeout' };   /* the two exits of a Wait until */
+  const EXITS = { met: 'Condition met', timeout: 'Timeout', limit: 'Repeats used up' };   /* the two exits of a Wait until */
   const labTxt = (l, n) => {
     return EXITS[l] || l.charAt(0).toUpperCase() + l.slice(1);
   };
   const chipIcon = (l, n) => labHtml(l, n).replace(/(<\/svg>)(.*)$/, '$1<span class="ag-sr">$2</span>');   /* panel chips: icon only, text kept for screen readers */
-  const labHtml = (l, n) => (EXITS[l] ? '<svg class="rmx-icon" aria-hidden="true"><use href="#' + (l === 'met' ? 'check' : 'hourglass') + '"></use></svg>' : '') + labTxt(l, n);   /* Done: a check mark; Timed out: a clock */
+  const labHtml = (l, n) => (EXITS[l] ? '<svg class="rmx-icon" aria-hidden="true"><use href="#' + (l === 'met' ? 'check' : l === 'limit' ? 'close' : 'hourglass') + '"></use></svg>' : '') + labTxt(l, n);   /* Done: a check mark; Timed out: a clock */
   /* a connection is a loop-back when its target already leads to its source (Remind prospect -> the condition that sent it) */
   function isBack(e) {
     if (e.loop || e.hidden) return false;
@@ -905,7 +905,7 @@
   const routeOf = (node, lab) => edges.find(e => e.a === node.dataset.node && e.label === lab);
   const routeDd = (node, lab) => {
     const e = routeOf(node, lab), opts = $$('.ag-node[data-node]').filter(n => !noDelayFor(node, n)).map(n => n.dataset.node).filter(i => i !== node.dataset.node).map(nodeName);
-    const wuExit = EXITS[lab] && isWU(node), CONT = 'Continue to next step';
+    const wuExit = EXITS[lab] && lab !== 'limit' && isWU(node), CONT = 'Continue to next step';
     return '<div class="ag-then"><span class="ag-edgelabel ag-then__chip' + (EXITS[lab] ? ' ag-edgelabel--exit' : '') + ' rmx-type-label-s-regular" data-exit="' + lab + '" data-tip="' + (lab === 'timeout' ? 'Timeout' : labTxt(lab, node)) + '">' + chipIcon(lab, node) + '</span>' + dd('', e ? nodeName(e.b) : (wuExit ? CONT : 'Choose a step'), wuExit ? [CONT].concat(opts) : opts, 'route-' + lab) + '</div>';
   };
   /* With both a Yes and a No path, the No step moves to the side of the condition (as in the out of the box flow) so the two lines do not run down together */
@@ -941,8 +941,9 @@
       '<div class="ag-fieldgrp">' + L('Until') + dd('', wuEvent(node), WU_EVENTS(), 'wevent') + '</div>' +
       '<div class="ag-fieldgrp">' + L(evd ? 'Or up to (optional)' : 'Or up to') + '<div class="ag-after"><div class="rmx-field" data-rmx-component="Input Field"><div class="rmx-field__box"><input type="number" min="1" step="1" data-k="after-n" value="' + esc(node.dataset.waitN || '') + '"' + (evd ? ' placeholder="No time limit"' : '') + ' aria-label="Maximum time to wait"></div></div>' + dd('', node.dataset.waitUnit || 'days', WU_UNITS, 'after-unit') + '</div>' +
       (wuErr(node) ? '<span class="ag-fielderr rmx-type-label-s-regular" data-err>' + wuErr(node) + '</span>' : '') + '</div>' +
+      (evd && (routeOf(node, 'timeout') ? isBack(routeOf(node, 'timeout')) : false) ? '<div class="ag-fieldgrp">' + L('Repeat up to (times)') + '<div class="rmx-field" data-rmx-component="Input Field"><div class="rmx-field__box"><input type="number" min="1" step="1" data-k="ev-max" value="' + esc(node.dataset.max || '') + '" placeholder="No limit" aria-label="Repeat up to"></div></div><span class="ag-after__hint rmx-type-label-s-regular">Each Timeout goes back and waits again. When the repeats are used up it takes the path below.</span></div>' : '') +
       (evd ? '<div class="ag-fieldgrp">' + chk('ms-on', 'Mark as milestone', node.classList.contains('is-milestone')) + '<p class="ag-ms__help rmx-type-label-s-regular">Records that already reached this event start here.</p></div>' : '') +
-      '<div class="ag-fieldgrp">' + L('Then') + routeDd(node, 'met') + (evd && !node.dataset.waitN ? '' : routeDd(node, 'timeout')) + '</div></div></div>' +
+      '<div class="ag-fieldgrp">' + L('Then') + routeDd(node, 'met') + (evd && !node.dataset.waitN ? '' : routeDd(node, 'timeout')) + (evd && routeOf(node, 'timeout') && isBack(routeOf(node, 'timeout')) ? routeDd(node, 'limit') : '') + '</div></div></div>' +
       '<div class="ag-sec" data-ag-connsec></div>';
     renderConns(node, $('[data-ag-connsec]', paneCond));
   }
@@ -970,6 +971,7 @@
   $$('.ag-node--waituntil[data-event-ms]').forEach(n => setEventMs(n, true));
   paneCond.addEventListener('input', e => {
     const k = e.target.dataset.k, row = e.target.closest('.ag-test');
+    if (k === 'ev-max' && isWU(curCond)) { curCond.dataset.max = e.target.value; draw(); return; }
     if (k === 'after-n' && isWU(curCond)) {
       const was = !!curCond.dataset.waitN; curCond.dataset.waitN = e.target.value; setSummary();
       if (evd && was !== !!e.target.value) {   /* Event delay: the time limit is optional; without one there is no Timeout path */
@@ -998,7 +1000,7 @@
       $('[data-ag-value]', d).textContent = v; $$('[data-value]', d).forEach(x => x.removeAttribute('aria-selected')); o.setAttribute('aria-selected', 'true'); closeAll();
       if (k === 'wmode') { if (v === 'For a set time') convertWait(curCond, v); return; }
       if (k === 'wevent') { curCond.dataset.wevent = v; setSummary(); return; }
-      if (/^route-(yes|no|met|timeout)$/.test(k)) {   /* where the Yes / No (or Done / Timed out) path goes: re-points (or adds) that line */
+      if (/^route-(yes|no|met|timeout|limit)$/.test(k)) {   /* where the Yes / No (or Done / Timed out) path goes: re-points (or adds) that line */
         const lab = k.slice(6), id = $$('.ag-node[data-node]').map(n => n.dataset.node).find(i => nodeName(i) === v), e = routeOf(curCond, lab);
         if (v === 'Continue to next step') { const k = edges.indexOf(e); if (k >= 0) edges.splice(k, 1); renderConns(curCond, $('[data-ag-connsec]', paneCond)); draw(); return; }
         if (id) { if (e) e.b = id; else edges.push({ a: curCond.dataset.node, b: id, loop: false, hidden: false, label: lab }); }
