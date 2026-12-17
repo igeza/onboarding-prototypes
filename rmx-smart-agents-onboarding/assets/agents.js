@@ -18,13 +18,14 @@
     if (vlo <= vhi && (B.l >= A.r || A.l >= B.r)) { const y = Math.min(vhi, Math.max(vlo, (A.b - A.t <= B.b - B.t) ? A.cy : B.cy)), x1 = B.l >= A.r ? A.r : A.l, x2 = B.l >= A.r ? B.l : B.r; return { d: 'M' + x1 + ' ' + y + 'H' + x2, mx: (x1 + x2) / 2, my: y }; }
     /* straight where possible: if the two nodes overlap horizontally, run one vertical line through the overlap */
     { const lo = Math.max(A.l, B.l) + 16, hi = Math.min(A.r, B.r) - 16;
-      if (lo <= hi) { const x = Math.abs(A.cx - B.cx) <= 6 ? (A.cx + B.cx) / 2 : Math.min(hi, Math.max(lo, A.cx)); return { d: 'M' + x + ' ' + y1 + 'V' + y2, mx: x, my: (y1 + y2) / 2 }; } }
+      const branch = Math.abs(A.cx - B.cx) > 24 && edges.some(e => e.a === a && e.b === b && e.label) && edges.filter(e => e.a === a && e.label).length > 1;   /* the paths out of a Yes/No or Condition met/Timeout step leave from its centre and bend, even when the target sits partly below it */
+      if (lo <= hi && !branch) { const x = Math.abs(A.cx - B.cx) <= 6 ? (A.cx + B.cx) / 2 : Math.min(hi, Math.max(lo, A.cx)); return { d: 'M' + x + ' ' + y1 + 'V' + y2, mx: x, my: (y1 + y2) / 2 }; } }
     /* otherwise: down, across, down (two bends with rounded corners). Lines merging into one node bend just above it, so they join together. */
     const x1 = A.cx, x2 = B.cx, sx = x2 > x1 ? 1 : -1;
     const merging = edges.filter(e => e.b === b && !e.loop && !isBack(e) && !e.hidden).length > 1;
     const ym = merging ? y2 - 36 : y1 + d / 2;
     const r = Math.max(0, Math.min(12, Math.abs(x2 - x1) / 2, ym - y1, y2 - ym));
-    return { mx: (x1 + x2) / 2, my: ym, d: 'M' + x1 + ' ' + y1 + 'V' + (ym - r) + 'Q' + x1 + ' ' + ym + ' ' + (x1 + sx * r) + ' ' + ym + 'H' + (x2 - sx * r) + 'Q' + x2 + ' ' + ym + ' ' + x2 + ' ' + (ym + r) + 'V' + y2 };
+    return { mx: merging ? x1 : (x1 + x2) / 2, my: merging ? (y1 + ym) / 2 : ym, d: 'M' + x1 + ' ' + y1 + 'V' + (ym - r) + 'Q' + x1 + ' ' + ym + ' ' + (x1 + sx * r) + ' ' + ym + 'H' + (x2 - sx * r) + 'Q' + x2 + ' ' + ym + ' ' + x2 + ' ' + (ym + r) + 'V' + y2 };
   }
   /* the workflow's connections: what the chart draws AND what the inspector lists */
   const edges = (JSON.parse(($('[data-ag-flow]').dataset.edges) || 'null') || [['t1', 'onb'], ['onb', 'w1'], ['w1', 'n', '', 'met'], ['w1', 'r1', '', 'timeout']])   /* a screen can set its own with data-edges on the flow */
@@ -259,6 +260,8 @@
     Action: { cls: 'notify', icon: 'bolt', tag: 'Notify', text: 'Notify the PM that onboarding was completed' },
     Notify: { cls: 'notify', icon: 'campaign-outline', tag: 'Notify', text: 'Notify the PM that onboarding was completed' },
     Wait: { cls: 'wait', icon: 'pause-circle', tag: 'Wait', text: 'Wait 7 days' },
+    Event: { cls: 'wait', icon: 'hourglass', tag: 'Event', text: 'Onboarding is completed' },
+    Delay: { cls: 'wait', icon: 'pause-circle', tag: 'Delay', text: 'Delay 7 days' },
     Milestone: { cls: 'milestone', icon: 'flag-outline', tag: 'Milestone', text: 'Milestone' },
     RMR: { cls: 'onboarding', icon: 'onboarding-mark', tag: 'Send to RMR', text: 'Send New Onboarding' }
   };
@@ -280,13 +283,19 @@
   const inBranch = id => { const seen = new Set([id]), st = [id]; while (st.length) { const x = st.pop(); for (const e of edges) if (e.b === x && !e.loop && !e.back) { if (e.label) return true; if (!seen.has(e.a)) { seen.add(e.a); st.push(e.a); } } } return false; };
   const msTarget = () => { const sStep = $('.ag-step.is-selected'), sel = (sStep && sStep.closest('.ag-node')) || $('.ag-node.is-selected'); if (sel) return sel; return $$('.ag-node[data-node]').filter(n => !n.classList.contains('ag-node--condition') && !n.classList.contains('ag-node--waituntil') && !n.classList.contains('ag-node--notify') && !inBranch(n.dataset.node)).pop() || null; };   /* nothing selected: the end of the main path */
   const msBlocked = () => { const t = msTarget(); return !t || t.classList.contains('ag-node--condition') || t.classList.contains('ag-node--waituntil') || inBranch(t.dataset.node) || edges.some(e => e.a === t.dataset.node && e.label); };
+  /* Event delay: an Event already has its own time limit, so it never leads straight into a Delay */
+  const noDelayFor = (from, to) => 'eventDelay' in $('[data-ag-flow]').dataset && from.classList.contains('ag-node--waituntil') && to.classList.contains('ag-node--wait') && !to.classList.contains('ag-node--waituntil');
+  const DELAY_OFF = 'An Event already has its own time limit, so a Delay can\u2019t follow it.';
+  const eventSelected = () => { const q = $('.ag-node.is-selected'); return !!q && q.classList.contains('ag-node--waituntil'); };
+  function syncDelayTool() { const off = 'eventDelay' in $('[data-ag-flow]').dataset && eventSelected(); $$('[data-lib-add="Delay"]').forEach(b => { b.disabled = off; b.draggable = !off; b.title = off ? DELAY_OFF : ''; }); }
   const MS_HELP = 'Lets records that already meet a condition start here.', MS_OFF = 'Main path only. Select a step on the main path, not one inside a branch or a condition.';
-  function syncMilestoneTool() { const off = msBlocked(); $$('[data-lib-add="Milestone"]').forEach(b => { b.disabled = off; b.draggable = !off; b.title = off ? MS_OFF : MS_HELP; }); }
+  function syncMilestoneTool() { syncDelayTool(); const off = msBlocked(); $$('[data-lib-add="Milestone"]').forEach(b => { b.disabled = off; b.draggable = !off; b.title = off ? MS_OFF : MS_HELP; }); }
   function addNode(type) {
-    const d = LIBNODES[type]; if (!d || (type === 'Trigger' && hasTrigger()) || (type === 'Milestone' && msBlocked())) return;
+    const d = LIBNODES[type]; if (!d || (type === 'Trigger' && hasTrigger()) || (type === 'Milestone' && msBlocked()) || (type === 'Delay' && 'eventDelay' in $('[data-ag-flow]').dataset && eventSelected())) return;
     const id = 'x' + (++nodeSeq), el = document.createElement('div');
     el.className = 'ag-node ag-node--' + d.cls; el.dataset.node = id;
     if (d.cls.indexOf('wait') === 0) { el.dataset.waitN = '7'; el.dataset.waitUnit = 'days'; }
+    if (type === 'Event') { el.classList.add('ag-node--waituntil'); condState.set(el, { match: 'all', tests: [{ field: 'Onboarding Status', op: 'is equal to', val: 'Complete' }], after: { n: '', unit: 'hours' } }); }
     const tagrow = '<div class="ag-node__tagrow">' + ic(d.icon, '') + '<span class="ag-tag ag-tag--' + (d.tagcls || d.cls) + ' rmx-type-label-s-medium">' + d.tag + '</span>' + (d.cls === 'onboarding' ? '<button type="button" class="ag-chev" aria-label="Collapse or expand" data-ag-chev>' + ic('keyboard-arrow-down') + '</button>' : '') + '</div>';
     if (d.cls === 'onboarding') {
       el.setAttribute('data-ag-onb', '');
@@ -299,6 +308,7 @@
     const lastRow = $$('.ag-row--t1, .ag-row--onb, .ag-row--cond, .ag-row--branch, .ag-row--notify, .ag-row--ins').pop(), last = lastRow && $('.ag-node', lastRow);
     const tgt = sel || (type === 'Milestone' ? msTarget() : last); if (tgt) insertAfterNode(tgt, el); else $('[data-ag-extra]').appendChild(el);
     if (d.cls === 'condition') paintCond(el);
+    if (type === 'Event') paintWU(el);
     if (d.cls.indexOf('notify') === 0) $('.ag-node__text', el).textContent = notifyLabel(notifySet(el), peopleOf(el));
     if (d.cls === 'onboarding') autoGroup(el);
     refreshGroupUI(); draw(); syncMilestoneTool();
@@ -439,7 +449,7 @@
     const out = edges.filter(e => e.a === id).map(e => ({ e, kind: isBack(e) ? 'Check again' : e.label ? (e.label === 'timeout' ? 'Timeout' : labTxt(e.label, N(e.a))) : isCond(e.b) ? 'If' : 'To', to: e.b }));
     const rows = from.concat(out);
     const linked = new Set(out.map(r => r.to)); linked.add(id);   /* a step already feeding this one can be connected back to: that is a loop */
-    const opts = $$('.ag-node[data-node]').map(n => n.dataset.node).filter(n => !linked.has(n));
+    const opts = $$('.ag-node[data-node]').filter(n => !noDelayFor(node, n)).map(n => n.dataset.node).filter(n => !linked.has(n));
     connSec.dataset.connFor = id;
     connSec.innerHTML = '<div class="ag-sec__head rmx-type-paragraph-s-semibold">Connections</div><div class="ag-sec__body"><div class="ag-conns">' +
       rows.map(r => '<div class="ag-conn rmx-type-paragraph-s-regular" data-ag-conn data-edge="' + edges.indexOf(r.e) + '"><span class="ag-conn__kind rmx-type-label-s-regular"' + (r.kind.length > 6 ? ' data-wide' : '') + '>' + r.kind + '</span><span class="ag-conn__val" title="' + esc(labelOf(r.to)) + '">' + esc(labelOf(r.to)) + '</span><button type="button" class="ag-conn__x" aria-label="Remove connection" data-ag-rmconn>' + ic('close') + '</button></div>').join('') +
@@ -666,14 +676,15 @@
 
   /* ---- wait: pause the workflow for a while before the next step ---- */
   const WUNITS = ['minutes', 'hours', 'days'];
-  const waitText = node => { const n = +node.dataset.waitN, u = node.dataset.waitUnit || 'days'; return n > 0 ? 'Wait ' + n + ' ' + (n === 1 ? u.replace(/s$/, '') : u) : 'Wait'; };
+  const waitText = node => { const n = +node.dataset.waitN, u = node.dataset.waitUnit || 'days'; return n > 0 ? (evd ? 'Delay ' : 'Wait ') + n + ' ' + (n === 1 ? u.replace(/s$/, '') : u) : (evd ? 'Delay' : 'Wait'); };
   let curWait = null;
-  const simpleWait = 'waitSimple' in $('[data-ag-flow]').dataset;   /* data-wait-simple: the Wait panel is just a number and a unit */
+  const evd = 'eventDelay' in $('[data-ag-flow]').dataset;   /* data-event-delay: the Event delay version, with Event and Delay steps */
+  const simpleWait = evd || 'waitSimple' in $('[data-ag-flow]').dataset;   /* data-wait-simple: the Wait panel is just a number and a unit */
   function renderWait(node) {
     curWait = node;
-    paneWait.innerHTML = headHtml('pause-circle', 'wait', 'Wait', $('.ag-node__text', node).textContent.trim(), delAttr(node)) +
+    paneWait.innerHTML = headHtml('pause-circle', 'wait', evd ? 'Delay' : 'Wait', $('.ag-node__text', node).textContent.trim(), delAttr(node)) +
       '<div class="ag-sec"><div class="ag-sec__head rmx-type-paragraph-s-semibold">Settings</div><div class="ag-sec__body">' + (simpleWait ? '' : dd('Wait', 'For a set time', WMODES, 'wmode')) +
-      '<div class="ag-when"><span class="rmx-type-paragraph-s-semibold">' + (simpleWait ? 'Wait' : 'For') + '</span><div class="ag-after"><div class="rmx-field" data-rmx-component="Input Field"><div class="rmx-field__box"><input type="number" min="1" data-k="wait-n" value="' + esc(node.dataset.waitN || '') + '" aria-label="How long to wait"></div></div>' + dd('', node.dataset.waitUnit || 'days', WUNITS, 'wait-unit') + '</div></div>' +
+      '<div class="ag-when"><span class="rmx-type-paragraph-s-semibold">' + (simpleWait ? (evd ? 'Delay' : 'Wait') : 'For') + '</span><div class="ag-after"><div class="rmx-field" data-rmx-component="Input Field"><div class="rmx-field__box"><input type="number" min="1" data-k="wait-n" value="' + esc(node.dataset.waitN || '') + '" aria-label="How long to wait"></div></div>' + dd('', node.dataset.waitUnit || 'days', WUNITS, 'wait-unit') + '</div></div>' +
       '</div></div><div class="ag-sec" data-ag-connsec></div>';
     renderConns(node, $('[data-ag-connsec]', paneWait));
   }
@@ -694,12 +705,15 @@
   const WMODES = ['For a set time', 'Until a condition'];
   const isWU = n => !!n && n.classList.contains('ag-node--waituntil');
   const wuUnit = (n, u) => (n === 1 ? u.replace(/s$/, '') : u);
-  const wuErr = node => (+node.dataset.waitN > 0 && Number.isInteger(+node.dataset.waitN) ? '' : 'Enter a whole number greater than 0.');
+  const wuErr = node => (evd && !node.dataset.waitN ? '' : +node.dataset.waitN > 0 && Number.isInteger(+node.dataset.waitN) ? '' : 'Enter a whole number greater than 0.');
   const wuEvent = node => node.dataset.wevent || 'Onboarding is completed', WU_EVENTS = () => TRIG.Prospect.map(x => x[0]);   /* the same events as the Trigger dropdown */
   const wuCondText = node => { const f = TRIG.Prospect.find(x => x[0] === wuEvent(node)); return f ? f[1].replace(/^When /, '') : wuEvent(node).toLowerCase(); };
-  const wuText = node => 'Wait until ' + wuCondText(node) + ' or ' + (+node.dataset.waitN > 0 ? node.dataset.waitN : '[amount]') + ' ' + wuUnit(+node.dataset.waitN, node.dataset.waitUnit || 'days') + ' pass';
+  const cap = x => x.charAt(0).toUpperCase() + x.slice(1);
+  const wuMax = node => (+node.dataset.waitN > 0 ? 'Or after ' + node.dataset.waitN + ' ' + wuUnit(+node.dataset.waitN, node.dataset.waitUnit || 'days') : '');   /* Event delay: the time limit is secondary */
+  const wuText = node => evd ? cap(wuCondText(node)) : 'Wait until ' + wuCondText(node) + ' or ' + (+node.dataset.waitN > 0 ? node.dataset.waitN : '[amount]') + ' ' + wuUnit(+node.dataset.waitN, node.dataset.waitUnit || 'days') + ' pass';
   function paintWU(node) {   /* the sentence on the card, and an inline error under it */
     $('.ag-node__text', node).textContent = wuText(node);
+    if (evd) { let sub = $('.ag-node__sub', node); const m = wuMax(node); if (m && !sub) { sub = document.createElement('span'); sub.className = 'ag-node__sub rmx-type-label-s-regular'; $('.ag-node__text', node).after(sub); } if (sub) { if (m) sub.textContent = m; else sub.remove(); } }
     let er = $('.ag-node__err', node); const msg = wuErr(node);
     if (msg && !er) { er = document.createElement('span'); er.className = 'ag-node__err rmx-type-label-s-regular'; node.appendChild(er); }
     if (er) { if (msg) er.textContent = msg; else er.remove(); }
@@ -768,6 +782,7 @@
       curSel[k] = window.agMulti({ label, names: everyone(), selected: [...toOf(map, node)], noun: 'recipients', onChange: names => {
         map.set(node, new Set(names)); syncRecips(node);
         const c = $('[data-k="text-same"]', paneNote); if (c) c.dataset.checked = String(sameTo(node));   /* ticked only while the two lists match */
+        if (node.hasAttribute('data-keep-title')) return;   /* a reminder keeps its own title */
         const text = whoText(node); $('.ag-node__text', node).textContent = text; $('.ag-insp__title', paneNote).textContent = text; draw();
       } });
       host.appendChild(curSel[k]);
@@ -845,7 +860,7 @@
   document.addEventListener('click', e => { if (!e.target.closest('[data-ag-tpl]')) closeTpl(); });
   /* ---- condition: the tests that decide whether the branch runs ---- */
   const CFIELDS = ['Onboarding Status', 'Pet type', 'Vehicle type', 'Unit requires move-in coordination', 'Unit', 'Record status', 'Lease type', 'Property'];
-  const PRES = ['is on record', 'is not on record'], COPS = ['is equal to', 'is not equal to'].concat(PRES), CMATCH = { any: 'Any condition is true', all: 'All conditions are true' };
+  const PRES = ['is on record'], COPS = ['is equal to', 'is not equal to'].concat(PRES), CMATCH = { any: 'Any condition is true', all: 'All conditions are true' };
   const INIT = { c1: [['Onboarding Status', 'is equal to', 'Complete']], w1: [['Onboarding Status', 'is equal to', 'Complete']], cp: [['Pet type', 'is equal to', 'Cat']], cv: [['Vehicle type', 'is equal to', 'Car']] };
   const condState = new Map(); let curCond = null;
   function condOf(node) {
@@ -871,8 +886,8 @@
   const lc = x => x.charAt(0).toLowerCase() + x.slice(1);
   const DOES = { 'Unit requires move-in coordination': 'unit require move-in coordination' };
   function qpart(t) {
-    const f = t.field, neg = t.op === 'is not equal to' || t.op === 'is not on record';
-    if (PRES.includes(t.op)) return 'Is ' + f.toLowerCase() + (neg ? ' not' : '') + ' on record';
+    const f = t.field, neg = t.op === 'is not equal to';
+    if (PRES.includes(t.op)) return 'Is ' + f.toLowerCase() + ' on record';
     if (DOES[f] && (t.val === 'Yes' || t.val === 'No')) return 'Does ' + DOES[f].replace(/^(unit) /, '$1 ' + (((t.val === 'Yes') === !neg) ? '' : 'not ')) ;
     if (f === 'Onboarding Status') return 'Is onboarding' + (neg ? ' not ' : ' ') + (t.val ? t.val.toLowerCase() : '…');
     return 'Is ' + f.toLowerCase() + (neg ? ' not ' : ' ') + (t.val || '…');
@@ -889,7 +904,7 @@
   /* "If yes, go to" / "If no, go to": the two lines out of a condition */
   const routeOf = (node, lab) => edges.find(e => e.a === node.dataset.node && e.label === lab);
   const routeDd = (node, lab) => {
-    const e = routeOf(node, lab), opts = $$('.ag-node[data-node]').map(n => n.dataset.node).filter(i => i !== node.dataset.node).map(nodeName);
+    const e = routeOf(node, lab), opts = $$('.ag-node[data-node]').filter(n => !noDelayFor(node, n)).map(n => n.dataset.node).filter(i => i !== node.dataset.node).map(nodeName);
     const wuExit = EXITS[lab] && isWU(node), CONT = 'Continue to next step';
     return '<div class="ag-then"><span class="ag-edgelabel ag-then__chip' + (EXITS[lab] ? ' ag-edgelabel--exit' : '') + ' rmx-type-label-s-regular" data-exit="' + lab + '" data-tip="' + (lab === 'timeout' ? 'Timeout' : labTxt(lab, node)) + '">' + chipIcon(lab, node) + '</span>' + dd('', e ? nodeName(e.b) : (wuExit ? CONT : 'Choose a step'), wuExit ? [CONT].concat(opts) : opts, 'route-' + lab) + '</div>';
   };
@@ -920,13 +935,14 @@
   function renderWaitUntil(node) {
     curCond = node; const c = condOf(node), L = t => '<span class="rmx-field__label">' + t + '</span>', many = c.tests.length > 1;
     node.dataset.conditionMatch = c.match === 'any' ? 'any' : 'all';
-    paneCond.innerHTML = headHtml('pause-circle', 'wait', 'Wait', $('.ag-node__text', node).textContent.trim(), delAttr(node)) +
+    paneCond.innerHTML = headHtml(evd ? 'hourglass' : 'pause-circle', evd ? 'event' : 'wait', evd ? 'Event' : 'Wait', $('.ag-node__text', node).textContent.trim(), delAttr(node)) +
       '<div class="ag-sec ag-sec--wu"><div class="ag-sec__head rmx-type-paragraph-s-semibold">Settings</div><div class="ag-sec__body">' +
-      dd('Wait', 'Until a condition', WMODES, 'wmode') +
+      (evd ? '' : dd('Wait', 'Until a condition', WMODES, 'wmode')) +
       '<div class="ag-fieldgrp">' + L('Until') + dd('', wuEvent(node), WU_EVENTS(), 'wevent') + '</div>' +
-      '<div class="ag-fieldgrp">' + L('Or up to') + '<div class="ag-after"><div class="rmx-field" data-rmx-component="Input Field"><div class="rmx-field__box"><input type="number" min="1" step="1" data-k="after-n" value="' + esc(node.dataset.waitN || '') + '" aria-label="Maximum time to wait"></div></div>' + dd('', node.dataset.waitUnit || 'days', WU_UNITS, 'after-unit') + '</div>' +
+      '<div class="ag-fieldgrp">' + L(evd ? 'Or up to (optional)' : 'Or up to') + '<div class="ag-after"><div class="rmx-field" data-rmx-component="Input Field"><div class="rmx-field__box"><input type="number" min="1" step="1" data-k="after-n" value="' + esc(node.dataset.waitN || '') + '"' + (evd ? ' placeholder="No time limit"' : '') + ' aria-label="Maximum time to wait"></div></div>' + dd('', node.dataset.waitUnit || 'days', WU_UNITS, 'after-unit') + '</div>' +
       (wuErr(node) ? '<span class="ag-fielderr rmx-type-label-s-regular" data-err>' + wuErr(node) + '</span>' : '') + '</div>' +
-      '<div class="ag-fieldgrp">' + L('Then') + routeDd(node, 'met') + routeDd(node, 'timeout') + '</div></div></div>' +
+      (evd ? '<div class="ag-fieldgrp">' + chk('ms-on', 'Mark as milestone', node.classList.contains('is-milestone')) + '<p class="ag-ms__help rmx-type-label-s-regular">Records that already reached this event start here.</p></div>' : '') +
+      '<div class="ag-fieldgrp">' + L('Then') + routeDd(node, 'met') + (evd && !node.dataset.waitN ? '' : routeDd(node, 'timeout')) + '</div></div></div>' +
       '<div class="ag-sec" data-ag-connsec></div>';
     renderConns(node, $('[data-ag-connsec]', paneCond));
   }
@@ -945,14 +961,29 @@
     draw();
   };
   $$('.ag-node--waituntil').forEach(paintWU);
+  /* an Event can be marked as a milestone: it gets a flag badge */
+  function setEventMs(node, on) {
+    node.classList.toggle('is-milestone', on); let b = $('.ag-msbadge', node);
+    if (on && !b) { b = document.createElement('span'); b.className = 'ag-msbadge rmx-type-label-s-regular'; b.innerHTML = ic('flag-outline', '') + 'Milestone'; $('.ag-node__tagrow', node).appendChild(b); }
+    if (!on && b) b.remove(); draw();
+  }
+  $$('.ag-node--waituntil[data-event-ms]').forEach(n => setEventMs(n, true));
   paneCond.addEventListener('input', e => {
     const k = e.target.dataset.k, row = e.target.closest('.ag-test');
-    if (k === 'after-n' && isWU(curCond)) { curCond.dataset.waitN = e.target.value; setSummary(); return; }
+    if (k === 'after-n' && isWU(curCond)) {
+      const was = !!curCond.dataset.waitN; curCond.dataset.waitN = e.target.value; setSummary();
+      if (evd && was !== !!e.target.value) {   /* Event delay: the time limit is optional; without one there is no Timeout path */
+        if (!e.target.value) { const i = edges.findIndex(f => f.a === curCond.dataset.node && f.label === 'timeout'); if (i >= 0) edges.splice(i, 1); draw(); }
+        renderCondition(curCond); const inp = $('[data-k="after-n"]', paneCond); if (inp) inp.focus();
+      }
+      return;
+    }
     if (k === 'after-n') { condOf(curCond).after.n = e.target.value; setSummary(); return; }
     if (k !== 'val' || !row) return;
     condOf(curCond).tests[+row.dataset.i].val = e.target.value; setSummary();
   });
   paneCond.addEventListener('rmx:change', e => {   /* "Wait before checking": ticking it shows the amount and unit */
+    const m = e.target.closest('[data-k="ms-on"]'); if (m && curCond) { setEventMs(curCond, !!e.detail.checked); return; }
     const k = e.target.closest('[data-k="wait-on"]'); if (!k || isWU(curCond)) return;
     const c = condOf(curCond); c.after.n = e.detail.checked ? (+c.after.n > 0 ? c.after.n : '1') : ''; setSummary(); renderCondition(curCond);
   });
@@ -1191,7 +1222,7 @@
 (() => {
   const $ = (q, r) => (r || document).querySelector(q), $$ = (q, r) => [...(r || document).querySelectorAll(q)];
   const pane = $('[data-ag-pane="milestone"]'); if (!pane) return;
-  const FIELDS = ['Onboarding Status', 'Pet type', 'Vehicle type', 'Unit requires move-in coordination', 'Unit', 'Record status', 'Lease type', 'Property'], OPS = ['is equal to', 'is not equal to', 'is on record', 'is not on record'], PRES = ['is on record', 'is not on record'];
+  const FIELDS = ['Onboarding Status', 'Pet type', 'Vehicle type', 'Unit requires move-in coordination', 'Unit', 'Record status', 'Lease type', 'Property'], OPS = ['is equal to', 'is not equal to', 'is on record'], PRES = ['is on record'];
   const VALS = { 'Onboarding Status': ['Not started', 'Sent', 'In progress', 'Complete', 'Overdue'], 'Pet type': ['Cat', 'Dog', 'Bird', 'Other'], 'Vehicle type': ['Car', 'Truck', 'Motorcycle', 'Other'], 'Unit requires move-in coordination': ['Yes', 'No'], 'Record status': ['Active', 'Inactive'], 'Lease type': ['Fixed term', 'Month-to-month'] };
   const st = new Map(); let cur = null;
   const esc = t => { const d = document.createElement('div'); d.textContent = t == null ? '' : t; return d.innerHTML; };

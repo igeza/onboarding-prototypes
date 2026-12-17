@@ -593,3 +593,17 @@ body.is-connecting, body.is-connecting * { cursor: crosshair !important; user-se
 .ag-flow .ag-node.ag-node--milestone .ag-node__text { line-height: 1; }
 .ag-lib__group { border-top-color: var(--border-primary, #e1e6eb); border-top-color: #e3e7eb; }
 .ag-lib__group--first { margin-top: 0; padding-top: var(--spacing-xxs); border-top: 0; }
+
+/* Event delay version: an Event marked as a milestone */
+.ag-msbadge { margin-left: auto; display: inline-flex; align-items: center; gap: 2px; padding: 0 6px 0 4px; height: 20px; border-radius: var(--radius-sm); background: var(--ag-milestone-bg); color: var(--ag-milestone); }
+.ag-msbadge svg { width: 14px; height: 14px; display: block; }
+.ag-node.is-milestone:not(.is-selected) { border-color: var(--ag-milestone-line); }
+.ag-node--waituntil > .ag-node__sub { display: block; margin-top: -5px; color: var(--text-secondary); }   /* Event delay: the time limit sits under the event, as secondary text */
+
+/* Event steps are yellow */
+:root { --ag-event: #a86f00; --ag-event-bg: #fff4d6; --ag-event-line: #e6b94d; }
+.ag-ico--event { background: var(--ag-event); }
+.ag-insp__ico--event { color: var(--ag-event); }
+.ag-insp__head--event { --tone: var(--ag-event); --tone-bg: var(--ag-event-bg); --tone-line: var(--ag-event-line); }
+[data-event-delay] .ag-node--waituntil { --ag-wait: var(--ag-event); --ag-wait-bg: var(--ag-event-bg); --ag-wait-line: var(--ag-event-line); }
+.ag-msbadge { background: #fff; border: 1px solid var(--ag-event-line); }
