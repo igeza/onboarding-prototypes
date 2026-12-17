@@ -583,7 +583,7 @@ body.is-connecting, body.is-connecting * { cursor: crosshair !important; user-se
 .ag-node--milestone { display: inline-flex; align-items: center; gap: var(--spacing-xs); width: auto; max-width: 260px; padding: 4px 12px 4px 8px; background: var(--ag-milestone-bg); border: 1px solid var(--ag-milestone-line); border-radius: var(--radius-sm); cursor: pointer; box-shadow: none; }
 .ag-node--milestone > svg { width: 16px; height: 16px; flex: none; color: var(--ag-milestone); }
 .ag-node--milestone .ag-node__text { color: var(--ag-milestone); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ag-node--milestone.is-selected { border-color: var(--ag-milestone); box-shadow: 0 0 0 1px var(--ag-milestone); }
+.ag-node--milestone.is-selected { border-color: var(--ag-milestone); }
 .ag-insp__ico--milestone { color: var(--ag-milestone); }
 .ag-insp__head--milestone { --tone: var(--ag-milestone); --tone-bg: var(--ag-milestone-bg); --tone-line: var(--ag-milestone-line); }
 .ag-ms__help { margin: 0; color: var(--text-secondary); }

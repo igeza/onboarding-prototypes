@@ -856,7 +856,7 @@
     return condState.get(node);
   }
   /* what each field can be compared with: a fixed list of choices, or free text (null) */
-  const CVALUES = { 'Onboarding Status': ['Complete', 'In progress', 'Not started', 'Overdue'], 'Prospect has a pet': ['Yes', 'No'], 'Prospect has a vehicle': ['Yes', 'No'], 'Unit requires move-in coordination': ['Yes', 'No'], 'Record status': ['Active', 'Inactive'], 'Lease type': ['Fixed term', 'Month-to-month'], 'Unit': null, 'Property': null };
+  const CVALUES = { 'Onboarding Status': ['Complete', 'Sent', 'In progress', 'Not started', 'Overdue'], 'Prospect has a pet': ['Yes', 'No'], 'Prospect has a vehicle': ['Yes', 'No'], 'Unit requires move-in coordination': ['Yes', 'No'], 'Record status': ['Active', 'Inactive'], 'Lease type': ['Fixed term', 'Month-to-month'], 'Unit': null, 'Property': null };
   const optsFor = t => CVALUES[t.field] ? (CVALUES[t.field].includes(t.val) ? CVALUES[t.field] : CVALUES[t.field].concat(t.val)) : null;
   const firstVal = f => CVALUES[f] ? CVALUES[f][0] : '';
   /* plain-language wording for yes/no fields, e.g. "prospect has a pet" / "prospect has no pet" */
@@ -1186,7 +1186,7 @@
   const $ = (q, r) => (r || document).querySelector(q), $$ = (q, r) => [...(r || document).querySelectorAll(q)];
   const pane = $('[data-ag-pane="milestone"]'); if (!pane) return;
   const FIELDS = ['Onboarding Status', 'Prospect has a pet', 'Prospect has a vehicle', 'Unit requires move-in coordination', 'Unit', 'Record status', 'Lease type', 'Property'], OPS = ['is equal to', 'is not equal to'];
-  const VALS = { 'Onboarding Status': ['Complete', 'In progress', 'Not started', 'Overdue'], 'Prospect has a pet': ['Yes', 'No'], 'Prospect has a vehicle': ['Yes', 'No'], 'Unit requires move-in coordination': ['Yes', 'No'], 'Record status': ['Active', 'Inactive'], 'Lease type': ['Fixed term', 'Month-to-month'] };
+  const VALS = { 'Onboarding Status': ['Not started', 'Sent', 'In progress', 'Complete', 'Overdue'], 'Prospect has a pet': ['Yes', 'No'], 'Prospect has a vehicle': ['Yes', 'No'], 'Unit requires move-in coordination': ['Yes', 'No'], 'Record status': ['Active', 'Inactive'], 'Lease type': ['Fixed term', 'Month-to-month'] };
   const st = new Map(); let cur = null;
   const esc = t => { const d = document.createElement('div'); d.textContent = t == null ? '' : t; return d.innerHTML; };
   const ic = n => '<svg class="rmx-icon"><use href="#' + n + '"></use></svg>';
