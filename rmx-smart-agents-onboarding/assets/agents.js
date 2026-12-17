@@ -851,7 +851,7 @@
   function condOf(node) {
     if (!condState.has(node)) {
       const id = node.dataset.node, tests = (INIT[id] || [['Record status', 'is equal to', 'Active']]).map(t => ({ field: t[0], op: t[1], val: t[2] }));
-      condState.set(node, { match: id === 'c3' ? 'any' : 'all', tests, after: id === 'c1' ? { n: '48', unit: 'hours' } : { n: '', unit: 'hours' } });   /* after: how long to wait after the trigger before checking */
+      condState.set(node, { match: id === 'c3' ? 'any' : 'all', tests, after: id === 'c1' && !simpleWait ? { n: '48', unit: 'hours' } : { n: '', unit: 'hours' } });   /* after: how long to wait after the trigger before checking */
     }
     return condState.get(node);
   }
@@ -905,7 +905,7 @@
       c.tests.map((t, i) => (i ? '<div class="ag-andor" role="group" aria-label="Match">' + ['all', 'any'].map(m => '<button type="button" class="ag-andor__btn rmx-type-label-s-regular" data-act="match" data-m="' + m + '" aria-pressed="' + (c.match === m) + '">' + (m === 'all' ? 'AND' : 'OR') + '</button>').join('') + '</div>' : '') + '<div class="ag-test" data-i="' + i + '">' + (i ? '<button type="button" class="ag-test__x" data-act="del-test" aria-label="Remove condition">' + ic('close') + '</button>' : '') + dd('', t.field, CFIELDS.includes(t.field) ? CFIELDS : CFIELDS.concat(t.field), 'field') +
         '<div class="ag-test__row">' + dd('', t.op, COPS, 'op') + (optsFor(t) ? dd('', t.val, optsFor(t), 'val') : '<div class="rmx-field" data-rmx-component="Input Field"><div class="rmx-field__box"><input type="text" data-k="val" value="' + esc(t.val) + '" placeholder="Enter a value" aria-label="Value"></div></div>') + '</div></div>').join('') +
       '<button type="button" class="ag-link rmx-type-label-m-regular ag-addtest" data-act="add-test">' + ic('add') + 'Add condition</button></div>' +
-      '<div class="ag-fieldgrp">' + chk('wait-on', 'Wait before checking', waits) + (waits ? '<div class="ag-after"><div class="rmx-field" data-rmx-component="Input Field"><div class="rmx-field__box"><input type="number" min="1" data-k="after-n" value="' + esc(c.after.n) + '" aria-label="Wait before checking"></div></div>' + dd('', c.after.unit, ['minutes', 'hours', 'days'], 'after-unit') + '</div>' : '') + '</div>' +
+      (simpleWait ? '' : '<div class="ag-fieldgrp">' + chk('wait-on', 'Wait before checking', waits) + (waits ? '<div class="ag-after"><div class="rmx-field" data-rmx-component="Input Field"><div class="rmx-field__box"><input type="number" min="1" data-k="after-n" value="' + esc(c.after.n) + '" aria-label="Wait before checking"></div></div>' + dd('', c.after.unit, ['minutes', 'hours', 'days'], 'after-unit') + '</div>' : '') + '</div>') +
       '<div class="ag-fieldgrp">' + L('Then') + routeDd(node, 'yes') + routeDd(node, 'no') + '</div></div></div>' +
       '<div class="ag-sec" data-ag-connsec></div>';
     renderConns(node, $('[data-ag-connsec]', paneCond));
